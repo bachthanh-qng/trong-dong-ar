@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Trống đồng - Nhạc cụ truyền thống (3D & AR)</title>
+  <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/3.5.0/model-viewer.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: system-ui, -apple-system, sans-serif; }
+    model-viewer { width: 100vw; height: 100vh; background: #f3f4f6; }
+
+    #hint {
+      position: fixed;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(17, 24, 39, 0.85);
+      color: #fff;
+      padding: 7px 14px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      z-index: 9;
+      white-space: nowrap;
+      pointer-events: none;
+    }
+
+    .hotspot {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      border: 2.5px solid #fff;
+      background: #b91c1c;
+      color: #fff;
+      font-size: 13px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.4);
+      cursor: pointer;
+      transition: transform 0.15s, background 0.15s;
+    }
+    .hotspot:hover, .hotspot.active {
+      background: #111827;
+      transform: scale(1.18);
+    }
+
+    #info-box {
+      position: fixed;
+      left: 16px;
+      right: 16px;
+      bottom: 20px;
+      max-width: 500px;
+      margin: 0 auto;
+      background: rgba(255, 255, 255, 0.98);
+      padding: 16px 18px;
+      border-radius: 14px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.25);
+      display: none;
+      z-index: 10;
+    }
+    #info-box.show { display: block; }
+    #info-box h3 { font-size: 16px; margin-bottom: 6px; color: #111827; }
+    #info-box p { font-size: 14px; line-height: 1.55; color: #374151; margin-bottom: 12px; }
+    #close-btn {
+      border: none;
+      background: #111827;
+      color: #fff;
+      padding: 7px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div id="hint">Xoay 360° • Bấm vào số để xem chú thích</div>
+
+  <model-viewer
+    id="mv"
+    src="trong-dong.glb"
+    ar
+    ar-modes="webxr scene-viewer quick-look"
+    camera-controls
+    shadow-intensity="1">
+
+    <!-- 1. MAT TRONG -->
+    <button
+      class="hotspot"
+      slot="hotspot-1"
+      data-position="-0.0011682052215606345 1.441322323236768 0.0060242714289370225"
+      data-normal="-0.00043709130479815543 0.9999974931950335 0.0021960316118806514"
+      data-title="1. Mặt trống - Vùng phát âm và cộng hưởng"
+      data-desc="Bề mặt tiếp xúc trực tiếp với dùi đánh; khi gõ vào các vòng tròn đồng tâm và ngôi sao trung tâm sẽ tạo tiếng vang trầm ấm, lan xa.">
+      1
+    </button>
+
+    <!-- 2. TANG TRONG -->
+    <button
+      class="hotspot"
+      slot="hotspot-2"
+      data-position="0.8302195010057882 1.224101053103475 -0.0849986436047136"
+      data-normal="0.994572301393108 -0.08086652943641265 -0.06547168638828837"
+      data-title="2. Tang trống - Khoang cộng hưởng âm thanh"
+      data-desc="Phần phình rộng ngay dưới mặt trống giúp giữ và khuếch đại độ vang, đồng thời khắc họa sinh hoạt và lễ hội cộng đồng.">
+      2
+    </button>
+
+    <!-- 3. THAN VA CHAN TRONG -->
+    <button
+      class="hotspot"
+      slot="hotspot-3"
+      data-position="0.6504931489480612 0.46963758919307697 -0.011292038459545795"
+      data-normal="0.9978402123641523 1.4585661352070357e-17 -0.0656879790301363"
+      data-title="3. Thân và chân trống - Nâng đỡ và định hình âm sắc"
+      data-desc="Phần thu nhỏ ở eo rồi loe dần xuống chân giúp trống đứng vững khi diễn tấu và định hình cấu trúc âm học tổng thể.">
+      3
+    </button>
+
+  </model-viewer>
+
+  <div id="info-box">
+    <h3 id="info-title"></h3>
+    <p id="info-desc"></p>
+    <button id="close-btn">Đóng</button>
+  </div>
+
+  <script>
+    const mv = document.getElementById('mv');
+    const box = document.getElementById('info-box');
+    const titleEl = document.getElementById('info-title');
+    const descEl = document.getElementById('info-desc');
+    const spots = mv.querySelectorAll('.hotspot');
+
+    spots.forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        spots.forEach(s => s.classList.remove('active'));
+        btn.classList.add('active');
+
+        titleEl.textContent = btn.dataset.title || '';
+        descEl.textContent = btn.dataset.desc || '';
+        box.classList.add('show');
+      });
+    });
+
+    function closeBox() {
+      box.classList.remove('show');
+      spots.forEach(s => s.classList.remove('active'));
+    }
+
+    document.getElementById('close-btn').onclick = closeBox;
+    mv.addEventListener('click', closeBox);
+  </script>
+</body>
+</html>
