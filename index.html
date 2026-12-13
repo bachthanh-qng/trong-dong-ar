@@ -79,7 +79,7 @@
 
   <model-viewer
     id="mv"
-    src="trong-dong.glb"
+    src="https://github.com/buiduongdieulinhqng-ai/trong-dong-ar/releases/download/v1.0/trong_ong_ong_son__dong_son_bronze_drum.glb"
     ar
     ar-modes="webxr scene-viewer quick-look"
     camera-controls
@@ -150,6 +150,11 @@
       spots.forEach(s => s.classList.remove('active'));
     }
 
+    document.getElementById('close-btn').onclick = closeBox;
+    mv.addEventListener('click', closeBox);
+  </script>
+</body>
+</html>
     document.getElementById('close-btn').onclick = closeBox;
     mv.addEventListener('click', closeBox);
   </script>
