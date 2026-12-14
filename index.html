@@ -5,7 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
   <title>AR Trống Đồng Đông Sơn</title>
 
-  <!-- A-Frame & MindAR Image Tracking -->
   <script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/aframe-mindar-image.prod.js"></script>
 
@@ -25,7 +24,16 @@
       height: 100vh;
     }
 
-    /* Thanh trạng thái phía trên */
+    /* Ẩn hoàn toàn nút VR mặc định của A-Frame */
+    .a-enter-vr,
+    .a-enter-vr-button,
+    .a-enter-ar,
+    .a-enter-ar-button,
+    .a-orientation-modal,
+    .mindar-ui-overlay {
+      display: none !important;
+    }
+
     .top-bar {
       position: fixed;
       top: 14px;
@@ -35,21 +43,23 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      gap: 10px;
+      flex-wrap: wrap;
+      gap: 8px;
       pointer-events: none;
     }
 
     .status-pill {
       pointer-events: auto;
-      background: rgba(15, 23, 42, 0.78);
+      background: rgba(15, 23, 42, 0.85);
       backdrop-filter: blur(10px);
       border: 1px solid rgba(255, 255, 255, 0.14);
       padding: 8px 14px;
       border-radius: 999px;
-      font-size: 13px;
+      font-size: 12.5px;
       display: flex;
       align-items: center;
       gap: 8px;
+      max-width: 100%;
     }
 
     .dot-indicator {
@@ -57,31 +67,36 @@
       height: 9px;
       border-radius: 50%;
       background: #f59e0b;
+      flex-shrink: 0;
     }
 
     .dot-indicator.active {
       background: #22c55e;
     }
 
-    .btn-mode {
+    .btn-group {
       pointer-events: auto;
-      background: rgba(30, 41, 59, 0.88);
+      display: flex;
+      gap: 8px;
+    }
+
+    .btn-mode {
+      background: rgba(30, 41, 59, 0.9);
       color: #fff;
       border: 1px solid rgba(255, 255, 255, 0.18);
-      padding: 8px 13px;
+      padding: 8px 12px;
       border-radius: 999px;
-      font-size: 12.5px;
+      font-size: 12px;
       cursor: pointer;
     }
 
-    /* Thẻ thông tin khi chạm vào chấm chú thích */
     .info-card {
       position: fixed;
       left: 14px;
       right: 14px;
       bottom: 20px;
       z-index: 30;
-      background: rgba(15, 23, 42, 0.92);
+      background: rgba(15, 23, 42, 0.94);
       backdrop-filter: blur(14px);
       border: 1px solid rgba(245, 158, 11, 0.55);
       border-radius: 18px;
@@ -140,7 +155,6 @@
   </style>
 
   <script>
-    // 3 hotspot dành cho Trống đồng Đông Sơn
     const PART_ANNOTATIONS = [
       {
         id: "hotspot-2",
@@ -168,11 +182,8 @@
       }
     ];
 
-    // Chấm 3D luôn quay về phía camera và nhận sự kiện bấm/chạm
     AFRAME.registerComponent("hotspot-marker", {
-      schema: {
-        partId: { type: "string" }
-      },
+      schema: { partId: { type: "string" } },
       init: function () {
         this.el.addEventListener("click", (evt) => {
           evt.stopPropagation();
@@ -191,7 +202,6 @@
       }
     });
 
-    // Tạo các chấm 3D gắn vào khối mô hình
     AFRAME.registerComponent("annotations-spawner", {
       init: function () {
         PART_ANNOTATIONS.forEach((part) => {
@@ -238,6 +248,7 @@
       const infoDesc = document.getElementById("info-desc");
       const closeBtn = document.getElementById("close-info");
       const modeBtn = document.getElementById("toggle-mode");
+      const camBtn = document.getElementById("start-cam");
 
       let fallbackMode = false;
 
@@ -264,26 +275,51 @@
         statusText.textContent = "Đưa camera hướng vào hình ảnh mốc...";
       });
 
-      // Chế độ dự phòng: hiển thị trực tiếp trước camera nếu không dùng ảnh mốc
+      sceneEl.addEventListener("arError", () => {
+        statusDot.classList.remove("active");
+        statusText.textContent = "Chưa mở được camera — Bấm 'Bật camera' hoặc mở bằng Chrome/Safari";
+      });
+
+      camBtn.addEventListener("click", async () => {
+        try {
+          if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+            const stream = await navigator.mediaDevices.getUserMedia({
+              video: { facingMode: "environment" },
+              audio: false
+            });
+            stream.getTracks().forEach((t) => t.stop());
+          }
+          const sys = sceneEl.systems["mindar-image-system"];
+          if (sys && !fallbackMode) {
+            sys.start();
+          }
+          statusText.textContent = "Đã cấp quyền camera — Đưa vào ảnh mốc...";
+        } catch (err) {
+          statusText.textContent = "Quyền camera bị chặn — Hãy mở link trong Chrome hoặc Safari";
+        }
+      });
+
       modeBtn.addEventListener("click", () => {
         fallbackMode = !fallbackMode;
         infoCard.classList.remove("show");
 
         if (fallbackMode) {
-          sceneEl.systems["mindar-image-system"].stop();
+          const sys = sceneEl.systems["mindar-image-system"];
+          if (sys) sys.stop();
           document.body.appendChild(modelGroup);
           modelGroup.setAttribute("position", "0 -0.45 -2.2");
           modelGroup.setAttribute("rotation", "0 25 0");
           modelGroup.setAttribute("scale", "0.45 0.45 0.45");
           statusDot.classList.add("active");
           statusText.textContent = "Chế độ hiển thị trực tiếp trước camera";
-          modeBtn.textContent = "Quay lại AR Ảnh mốc";
+          modeBtn.textContent = "AR Ảnh mốc";
         } else {
           targetEl.appendChild(modelGroup);
           modelGroup.setAttribute("position", "0 0 0.08");
           modelGroup.setAttribute("rotation", "0 0 0");
           modelGroup.setAttribute("scale", "0.25 0.25 0.25");
-          sceneEl.systems["mindar-image-system"].start();
+          const sys = sceneEl.systems["mindar-image-system"];
+          if (sys) sys.start();
           statusDot.classList.remove("active");
           statusText.textContent = "Đưa camera hướng vào hình ảnh mốc...";
           modeBtn.textContent = "Chế độ trực tiếp";
@@ -298,7 +334,10 @@
       <span id="status-dot" class="dot-indicator"></span>
       <span id="status-text">Đưa camera hướng vào hình ảnh mốc...</span>
     </div>
-    <button id="toggle-mode" class="btn-mode" type="button">Chế độ trực tiếp</button>
+    <div class="btn-group">
+      <button id="start-cam" class="btn-mode" type="button">Bật camera</button>
+      <button id="toggle-mode" class="btn-mode" type="button">Chế độ trực tiếp</button>
+    </div>
   </div>
 
   <div id="info-card" class="info-card" role="dialog" aria-live="polite">
@@ -311,7 +350,7 @@
   </div>
 
   <a-scene
-    mindar-image="imageTargetSrc: ./target.mind; maxTrack: 1; filterMinCF: 0.0001; filterBeta: 0.001;"
+    mindar-image="imageTargetSrc: ./targets.mind; maxTrack: 1; filterMinCF: 0.0001; filterBeta: 0.001;"
     color-space="sRGB"
     renderer="colorManagement: true, physicallyCorrectLights: true, antialias: true"
     vr-mode-ui="enabled: false"
@@ -321,11 +360,9 @@
       <a-asset-item id="main-model" src="./model.glb"></a-asset-item>
     </a-assets>
 
-    <!-- Ánh sáng làm nổi khối trống đồng -->
     <a-entity light="type: ambient; intensity: 1.15"></a-entity>
     <a-entity light="type: directional; intensity: 1.7; position: 1 2 2"></a-entity>
 
-    <!-- Camera hỗ trợ chạm/click vào các chấm có class="clickable" -->
     <a-camera
       position="0 0 0"
       look-controls="enabled: false"
@@ -333,7 +370,6 @@
       raycaster="objects: .clickable"
     ></a-camera>
 
-    <!-- Mốc nhận diện hình ảnh -->
     <a-entity id="ar-target" mindar-image-target="targetIndex: 0">
       <a-entity
         id="model-group"
