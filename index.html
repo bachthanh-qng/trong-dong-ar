@@ -229,7 +229,7 @@
   </div>
 
   <a-scene
-    mindar-image="imageTargetSrc: ./targets.mind; autoStart: true; uiScanning: no; uiLoading: no; uiError: yes; filterMinCF: 0.0005; filterBeta: 0.005; missTolerance: 8; warmupTolerance: 5;"
+    mindar-image="imageTargetSrc: ./targets.mind; autoStart: true; uiScanning: no; uiLoading: no; uiError: yes; filterMinCF: 0.0001; filterBeta: 0.001; missTolerance: 15; warmupTolerance: 6;"
     color-space="sRGB"
     renderer="colorManagement: true"
     vr-mode-ui="enabled: false"
@@ -328,9 +328,11 @@
     const MIN_ZOOM = 0.6;
     const MAX_ZOOM = 2.2;
 
-    // Làm mượt vị trí & hướng của marker để giảm rung
+    // Làm mượt vị trí & hướng lên chính emergeRig (không ghi đè targetObj)
     const smoothPos = new THREE.Vector3();
     const smoothQuat = new THREE.Quaternion();
+    const invTargetQuat = new THREE.Quaternion();
+    const localDesiredPos = new THREE.Vector3();
     let hasSmoothedPose = false;
     const worldPos = new THREE.Vector3();
 
@@ -369,8 +371,9 @@
       currentZoom = 1.0;
 
       emergeRig.setAttribute('visible', 'false');
-      emergeRig.setAttribute('position', '0 0 0.01');
-      emergeRig.setAttribute('scale', '0.01 0.01 0.01');
+      emergeRig.object3D.position.set(0, 0, 0.01);
+      emergeRig.object3D.quaternion.identity();
+      emergeRig.object3D.scale.set(0.01, 0.01, 0.01);
       spinRig.setAttribute('rotation', `${DEFAULT_ROT_X} ${DEFAULT_ROT_Y} 0`);
       spinRig.setAttribute('scale', '1 1 1');
     }
@@ -523,34 +526,43 @@
       lastTime = now;
 
       if (markerVisible) {
-        // Làm mượt nhẹ chuyển động khung của targetObj để giảm rung
         const targetObj = targetEl.object3D;
-        if (targetObj) {
+        const emergeObj = emergeRig.object3D;
+
+        let zPos = TARGET_Z;
+        let sVal = BASE_EMERGE_SCALE;
+
+        // Hiệu ứng búng ra từ mặt hình ảnh mốc
+        if (isEmerging) {
+          emergeProgress = Math.min(1, emergeProgress + dt * 1.45);
+          const eased = easeOutBack(emergeProgress);
+          zPos = 0.01 + Math.max(0, eased) * (TARGET_Z - 0.01);
+          sVal = 0.01 + Math.max(0, eased) * (BASE_EMERGE_SCALE - 0.01);
+          if (emergeProgress >= 1) {
+            isEmerging = false;
+          }
+        }
+
+        // Làm mượt pose của targetObj bằng cách nội suy trên emergeObj (không đè lên targetObj)
+        if (targetObj && emergeObj) {
+          localDesiredPos.set(0, 0, zPos);
+
           if (!hasSmoothedPose) {
             smoothPos.copy(targetObj.position);
             smoothQuat.copy(targetObj.quaternion);
             hasSmoothedPose = true;
           } else {
-            const posAlpha = 1 - Math.exp(-14 * dt);
-            const rotAlpha = 1 - Math.exp(-12 * dt);
+            const posAlpha = 1 - Math.exp(-7.5 * dt);
+            const rotAlpha = 1 - Math.exp(-6.5 * dt);
             smoothPos.lerp(targetObj.position, posAlpha);
             smoothQuat.slerp(targetObj.quaternion, rotAlpha);
-            targetObj.position.copy(smoothPos);
-            targetObj.quaternion.copy(smoothQuat);
           }
-        }
 
-        // Hiệu ứng búng ra từ mặt hình ảnh mốc
-        if (isEmerging) {
-          emergeProgress = Math.min(1, emergeProgress + dt * 1.5);
-          const eased = easeOutBack(emergeProgress);
-          const zPos = 0.01 + Math.max(0, eased) * (TARGET_Z - 0.01);
-          const sVal = 0.01 + Math.max(0, eased) * (BASE_EMERGE_SCALE - 0.01);
-          emergeRig.setAttribute('position', `0 0 ${zPos.toFixed(4)}`);
-          emergeRig.setAttribute('scale', `${sVal.toFixed(4)} ${sVal.toFixed(4)} ${sVal.toFixed(4)}`);
-          if (emergeProgress >= 1) {
-            isEmerging = false;
-          }
+          // Quy đổi smoothPos & smoothQuat về hệ tọa độ cục bộ của targetObj
+          invTargetQuat.copy(targetObj.quaternion).invert();
+          emergeObj.quaternion.copy(invTargetQuat).multiply(smoothQuat);
+          emergeObj.position.copy(smoothPos).sub(targetObj.position).applyQuaternion(invTargetQuat).add(localDesiredPos);
+          emergeObj.scale.set(sVal, sVal, sVal);
         }
 
         // Giữ nguyên hướng mặt trống khi búng ra cho tới khi người dùng tự xoay/zoom
@@ -559,7 +571,7 @@
           currentRotY = DEFAULT_ROT_Y;
           currentZoom = 1.0;
         } else {
-          const rotLerp = 1 - Math.exp(-16 * dt);
+          const rotLerp = 1 - Math.exp(-15 * dt);
           currentRotX += (targetRotX - currentRotX) * rotLerp;
           currentRotY += (targetRotY - currentRotY) * rotLerp;
           currentZoom += (targetZoom - currentZoom) * rotLerp;
