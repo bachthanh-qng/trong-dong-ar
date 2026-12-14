@@ -3,602 +3,468 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>AR Trống Đồng Đông Sơn</title>
-
+  <title>Trống Đồng Đông Sơn - WebAR</title>
   <script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/aframe-mindar-image.prod.js"></script>
-
+  <script src="https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-aframe.prod.js"></script>
   <style>
     * {
       box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      -webkit-tap-highlight-color: transparent;
     }
 
     html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
       overflow: hidden;
-      background: #000000 !important;
-      color: #f8fafc;
-      width: 100vw;
-      height: 100vh;
-      position: fixed;
-      inset: 0;
       touch-action: none;
-    }
-
-    a-scene {
-      position: fixed !important;
-      top: 0 !important;
-      left: 0 !important;
-      width: 100vw !important;
-      height: 100vh !important;
-      z-index: 1 !important;
-      background: transparent !important;
-    }
-
-    a-scene canvas.a-canvas {
-      position: fixed !important;
-      top: 0 !important;
-      left: 0 !important;
-      width: 100vw !important;
-      height: 100vh !important;
-      z-index: 2 !important;
-      background: transparent !important;
-    }
-
-    video {
-      position: fixed !important;
-      top: 0 !important;
-      left: 0 !important;
-      width: 100vw !important;
-      height: 100vh !important;
-      object-fit: cover !important;
-      z-index: 0 !important;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     }
 
     .a-enter-vr,
     .a-enter-vr-button,
     .a-enter-ar,
     .a-enter-ar-button,
-    .a-orientation-modal,
-    .mindar-ui-overlay {
+    .a-orientation-message {
       display: none !important;
     }
 
-    .top-bar {
+    #status-badge {
       position: fixed;
       top: 14px;
-      left: 14px;
-      right: 14px;
-      z-index: 20;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 8px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 25;
+      background: rgba(17, 24, 39, 0.78);
+      color: #ffffff;
+      font-size: 13px;
+      padding: 7px 14px;
+      border-radius: 999px;
       pointer-events: none;
+      white-space: nowrap;
     }
 
-    .status-pill {
-      pointer-events: auto;
-      background: rgba(15, 23, 42, 0.88);
-      backdrop-filter: blur(10px);
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      padding: 8px 14px;
-      border-radius: 999px;
-      font-size: 12.5px;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      max-width: 100%;
+    #hotspot-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 20;
     }
 
-    .dot-indicator {
-      width: 9px;
-      height: 9px;
+    .hotspot-btn {
+      position: absolute;
+      width: 36px;
+      height: 36px;
+      margin-left: -18px;
+      margin-top: -18px;
       border-radius: 50%;
-      background: #f59e0b;
-      flex-shrink: 0;
-    }
-
-    .dot-indicator.active {
-      background: #22c55e;
-    }
-
-    .btn-group {
+      border: 2px solid #ffffff;
+      background: #dc2626;
+      color: #ffffff;
+      font-size: 14px;
+      font-weight: 700;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
       pointer-events: auto;
-      display: flex;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-
-    .btn-mode {
-      background: rgba(30, 41, 59, 0.92);
-      color: #fff;
-      border: 1px solid rgba(255, 255, 255, 0.18);
-      padding: 8px 12px;
-      border-radius: 999px;
-      font-size: 12px;
       cursor: pointer;
     }
 
-    .gesture-hint {
-      position: fixed;
-      left: 14px;
-      bottom: 14px;
-      z-index: 15;
-      background: rgba(15, 23, 42, 0.78);
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      padding: 6px 12px;
-      border-radius: 999px;
-      font-size: 11.5px;
-      color: #cbd5e1;
-      pointer-events: none;
+    .hotspot-btn.active {
+      background: #f59e0b;
+      color: #111827;
+      transform: scale(1.14);
     }
 
-    .info-card {
+    #detail-card {
       position: fixed;
-      left: 14px;
-      right: 14px;
+      left: 16px;
+      right: 16px;
       bottom: 20px;
       z-index: 30;
-      background: rgba(15, 23, 42, 0.96);
-      backdrop-filter: blur(14px);
-      border: 1px solid rgba(245, 158, 11, 0.65);
-      border-radius: 18px;
-      padding: 16px 18px;
-      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.6);
-      transform: translateY(145%);
-      opacity: 0;
-      transition: transform 0.25s ease, opacity 0.25s ease;
-    }
-
-    .info-card.show {
-      transform: translateY(0);
-      opacity: 1;
-    }
-
-    .info-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 8px;
-    }
-
-    .info-tag {
-      font-size: 11px;
-      text-transform: uppercase;
-      letter-spacing: 0.08em;
-      color: #fbbf24;
-      font-weight: 700;
-    }
-
-    .info-title {
-      font-size: 17px;
-      font-weight: 700;
+      display: none;
+      background: rgba(17, 24, 39, 0.94);
       color: #ffffff;
-      margin-bottom: 6px;
+      padding: 15px 40px 15px 16px;
+      border-radius: 14px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
     }
 
-    .info-desc {
+    #detail-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: #fbbf24;
+      margin-bottom: 5px;
+    }
+
+    #detail-desc {
       font-size: 14px;
       line-height: 1.5;
-      color: #cbd5e1;
     }
 
-    .close-btn {
-      background: rgba(255, 255, 255, 0.12);
+    #detail-close {
+      position: absolute;
+      top: 10px;
+      right: 12px;
+      background: transparent;
       border: none;
-      color: #f8fafc;
-      width: 28px;
-      height: 28px;
-      border-radius: 50%;
-      font-size: 16px;
+      color: #d1d5db;
+      font-size: 18px;
       cursor: pointer;
-      display: grid;
-      place-items: center;
     }
   </style>
-
-  <script>
-    const GLB_MODEL_URL = "https://huggingface.co/linhtrongdong26/trongdong/resolve/main/trong_ong_ong_son__dong_son_bronze_drum.glb";
-
-    const PART_ANNOTATIONS = [
-      {
-        id: "hotspot-2",
-        shortLabel: "Mat trong: Tao am vang chinh & cao do",
-        tag: "Mặt trống · Cấu tạo",
-        title: "Mặt trống — Tạo âm vang chính",
-        description: "Mặt trống là vùng phát âm chủ đạo, rung động khi đánh để tạo cao độ và tiếng trống rõ nét.",
-        position: "0.0052945189637561094 1.4413025364721537 0.014014573173697531",
-        color: "#f59e0b"
-      },
-      {
-        id: "hotspot-4",
-        shortLabel: "Tang trong: Dan am & dieu hoa vang",
-        tag: "Tang trống · Cấu tạo",
-        title: "Tang trống — Dẫn & điều hòa âm",
-        description: "Tang trống dẫn truyền dao động từ mặt xuống thân, giúp âm thanh liền mạch và bớt chát.",
-        position: "0.3367689852050094 1.2129664458723195 0.7628144876470384",
-        color: "#38bdf8"
-      },
-      {
-        id: "hotspot-5",
-        shortLabel: "Than trong: Cong huong & vang xa",
-        tag: "Thân trống · Cấu tạo",
-        title: "Thân trống — Cộng hưởng vang xa",
-        description: "Thân trống đóng vai trò buồng cộng hưởng, khuếch đại độ trầm và giúp tiếng trống vang xa hơn.",
-        position: "0.18120780602714504 0.5845211976501034 0.6247462118207635",
-        color: "#22c55e"
-      }
-    ];
-
-    let isPopAnimating = false;
-    let currentFallbackMode = false;
-
-    AFRAME.registerComponent("smooth-target-pose", {
-      schema: {
-        posLerp: { type: "number", default: 0.22 }
-      },
-      init: function () {
-        this.desiredPos = new THREE.Vector3(0, 0, 0.12);
-      },
-      tick: function () {
-        if (currentFallbackMode || isPopAnimating) return;
-        const parent = this.el.parentEl;
-        if (!parent || parent.id !== "ar-target" || !parent.object3D.visible) return;
-        this.el.object3D.position.lerp(this.desiredPos, this.data.posLerp);
-      }
-    });
-
-    AFRAME.registerComponent("hotspot-marker", {
-      schema: {
-        partId: { type: "string" },
-        label: { type: "string" },
-        color: { type: "string" }
-      },
-      init: function () {
-        const badge = document.createElement("a-plane");
-        badge.setAttribute("position", "0 0.095 0");
-        badge.setAttribute("width", "0.86");
-        badge.setAttribute("height", "0.082");
-        badge.setAttribute("color", "#0f172a");
-        badge.setAttribute("material", "opacity: 0.9; transparent: true");
-        badge.setAttribute("class", "clickable");
-
-        const text = document.createElement("a-text");
-        text.setAttribute("value", this.data.label);
-        text.setAttribute("align", "center");
-        text.setAttribute("color", "#ffffff");
-        text.setAttribute("width", "1.45");
-        text.setAttribute("position", "0 0 0.005");
-        badge.appendChild(text);
-
-        this.el.appendChild(badge);
-
-        const handleSelect = (evt) => {
-          evt.stopPropagation();
-          const data = PART_ANNOTATIONS.find((item) => item.id === this.data.partId);
-          if (data && typeof window.openAnnotation === "function") {
-            window.openAnnotation(data);
-          }
-        };
-
-        this.el.addEventListener("click", handleSelect);
-        badge.addEventListener("click", handleSelect);
-      },
-      tick: function () {
-        const cam = this.el.sceneEl.camera;
-        if (!cam) return;
-        const camPos = new THREE.Vector3();
-        cam.getWorldPosition(camPos);
-        this.el.object3D.lookAt(camPos);
-      }
-    });
-
-    AFRAME.registerComponent("annotations-spawner", {
-      init: function () {
-        PART_ANNOTATIONS.forEach((part) => {
-          const wrapper = document.createElement("a-entity");
-          wrapper.setAttribute("position", part.position);
-          wrapper.setAttribute("hotspot-marker", {
-            partId: part.id,
-            label: part.shortLabel,
-            color: part.color
-          });
-
-          const halo = document.createElement("a-ring");
-          halo.setAttribute("radius-inner", "0.042");
-          halo.setAttribute("radius-outer", "0.064");
-          halo.setAttribute("color", part.color);
-          halo.setAttribute("material", "shader: flat; transparent: true; opacity: 0.55; side: double");
-
-          const dot = document.createElement("a-sphere");
-          dot.setAttribute("radius", "0.038");
-          dot.setAttribute("color", part.color);
-          dot.setAttribute("class", "clickable");
-          dot.setAttribute("animation__pulse", {
-            property: "scale",
-            from: "1 1 1",
-            to: "1.2 1.2 1.2",
-            dur: 950,
-            dir: "alternate",
-            loop: true,
-            easing: "easeInOutSine"
-          });
-
-          wrapper.appendChild(halo);
-          wrapper.appendChild(dot);
-          this.el.appendChild(wrapper);
-        });
-      }
-    });
-
-    window.addEventListener("DOMContentLoaded", () => {
-      const sceneEl = document.querySelector("a-scene");
-      const targetEl = document.querySelector("#ar-target");
-      const directAnchor = document.querySelector("#direct-anchor");
-      const modelGroup = document.querySelector("#model-group");
-      const drumRotator = document.querySelector("#drum-rotator");
-      const modelEl = document.querySelector("#drum-model");
-      const statusText = document.getElementById("status-text");
-      const statusDot = document.getElementById("status-dot");
-      const infoCard = document.getElementById("info-card");
-      const infoTag = document.getElementById("info-tag");
-      const infoTitle = document.getElementById("info-title");
-      const infoDesc = document.getElementById("info-desc");
-      const closeBtn = document.getElementById("close-info");
-      const modeBtn = document.getElementById("toggle-mode");
-
-      let currentScale = 1.45;
-      let currentYaw = 0;
-      const MIN_SCALE = 0.35;
-      const MAX_SCALE = 3.5;
-
-      function applyScale() {
-        modelGroup.setAttribute("scale", `${currentScale} ${currentScale} ${currentScale}`);
-      }
-
-      function applyYaw() {
-        drumRotator.setAttribute("rotation", `0 ${currentYaw} 0`);
-      }
-
-      function playPopOutEffect() {
-        if (currentFallbackMode) return;
-        isPopAnimating = true;
-
-        const targetZ = 0.12;
-        const startZ = -0.18;
-        const startScale = Math.max(0.2, currentScale * 0.25);
-
-        modelGroup.setAttribute("position", `0 0 ${startZ}`);
-        modelGroup.setAttribute("scale", `${startScale} ${startScale} ${startScale}`);
-
-        const startTime = performance.now();
-        const duration = 450;
-
-        function step(now) {
-          const t = Math.min(1, (now - startTime) / duration);
-          const ease = 1 - Math.pow(1 - t, 3);
-          const s = startScale + (currentScale - startScale) * ease;
-          const z = startZ + (targetZ - startZ) * ease;
-
-          modelGroup.setAttribute("scale", `${s} ${s} ${s}`);
-          if (!currentFallbackMode) {
-            modelGroup.setAttribute("position", `0 0 ${z}`);
-          }
-
-          if (t < 1) {
-            requestAnimationFrame(step);
-          } else {
-            isPopAnimating = false;
-          }
-        }
-        requestAnimationFrame(step);
-      }
-
-      modelEl.addEventListener("model-loaded", () => {
-        if (!currentFallbackMode) {
-          statusText.textContent = "Đưa camera hướng vào hình ảnh mốc...";
-        }
-      });
-
-      modelEl.addEventListener("model-error", () => {
-        statusText.textContent = "Lỗi tải file .glb — Kiểm tra link hoặc mạng";
-      });
-
-      let isDraggingOneFinger = false;
-      let lastX = 0;
-      let initialPinchDist = null;
-      let initialPinchScale = currentScale;
-
-      function getPinchDistance(touches) {
-        const dx = touches[0].clientX - touches[1].clientX;
-        const dy = touches[0].clientY - touches[1].clientY;
-        return Math.hypot(dx, dy);
-      }
-
-      window.addEventListener("wheel", (e) => {
-        e.preventDefault();
-        const factor = e.deltaY < 0 ? 1.12 : 0.88;
-        currentScale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, currentScale * factor));
-        applyScale();
-      }, { passive: false });
-
-      window.addEventListener("mousedown", (e) => {
-        if (e.target.closest("button, .info-card")) return;
-        isDraggingOneFinger = true;
-        lastX = e.clientX;
-      });
-
-      window.addEventListener("mousemove", (e) => {
-        if (!isDraggingOneFinger) return;
-        const dx = e.clientX - lastX;
-        lastX = e.clientX;
-        currentYaw += dx * 0.55;
-        applyYaw();
-      });
-
-      window.addEventListener("mouseup", () => {
-        isDraggingOneFinger = false;
-      });
-
-      window.addEventListener("touchstart", (e) => {
-        if (e.target.closest("button, .info-card")) return;
-        if (e.touches.length === 1) {
-          isDraggingOneFinger = true;
-          lastX = e.touches[0].clientX;
-          initialPinchDist = null;
-        } else if (e.touches.length === 2) {
-          isDraggingOneFinger = false;
-          initialPinchDist = getPinchDistance(e.touches);
-          initialPinchScale = currentScale;
-        }
-      }, { passive: true });
-
-      window.addEventListener("touchmove", (e) => {
-        if (e.touches.length === 2 && initialPinchDist) {
-          const dist = getPinchDistance(e.touches);
-          currentScale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, initialPinchScale * (dist / initialPinchDist)));
-          applyScale();
-        } else if (e.touches.length === 1 && isDraggingOneFinger) {
-          const dx = e.touches[0].clientX - lastX;
-          lastX = e.touches[0].clientX;
-          currentYaw += dx * 0.55;
-          applyYaw();
-        }
-      }, { passive: true });
-
-      window.addEventListener("touchend", (e) => {
-        if (e.touches.length === 0) {
-          isDraggingOneFinger = false;
-          initialPinchDist = null;
-        } else if (e.touches.length === 1) {
-          initialPinchDist = null;
-          lastX = e.touches[0].clientX;
-          isDraggingOneFinger = true;
-        }
-      }, { passive: true });
-
-      window.openAnnotation = function (part) {
-        infoTag.textContent = part.tag;
-        infoTitle.textContent = part.title;
-        infoDesc.textContent = part.description;
-        infoCard.classList.add("show");
-      };
-
-      closeBtn.addEventListener("click", () => {
-        infoCard.classList.remove("show");
-      });
-
-      targetEl.addEventListener("targetFound", () => {
-        if (currentFallbackMode) return;
-        statusDot.classList.add("active");
-        statusText.textContent = "Đã nhận diện ảnh mốc — Chạm vào các điểm để khám phá";
-        playPopOutEffect();
-      });
-
-      targetEl.addEventListener("targetLost", () => {
-        if (currentFallbackMode) return;
-        statusDot.classList.remove("active");
-        statusText.textContent = "Đưa camera hướng vào hình ảnh mốc...";
-      });
-
-      sceneEl.addEventListener("arError", () => {
-        statusDot.classList.remove("active");
-        statusText.textContent = "Không mở được camera — Mở trang bằng Chrome hoặc Safari";
-      });
-
-      modeBtn.addEventListener("click", () => {
-        currentFallbackMode = !currentFallbackMode;
-        isPopAnimating = false;
-        infoCard.classList.remove("show");
-
-        if (currentFallbackMode) {
-          targetEl.setAttribute("visible", "false");
-          directAnchor.appendChild(modelGroup);
-          modelGroup.setAttribute("position", "0 -0.85 -2.2");
-          currentScale = 1.8;
-          currentYaw = 25;
-          applyScale();
-          applyYaw();
-          statusDot.classList.add("active");
-          statusText.textContent = "Chế độ trực tiếp";
-          modeBtn.textContent = "AR Ảnh mốc";
-        } else {
-          targetEl.setAttribute("visible", "true");
-          targetEl.appendChild(modelGroup);
-          modelGroup.setAttribute("position", "0 0 0.12");
-          currentScale = 1.45;
-          currentYaw = 0;
-          applyScale();
-          applyYaw();
-          statusDot.classList.remove("active");
-          statusText.textContent = "Đưa camera hướng vào hình ảnh mốc...";
-          modeBtn.textContent = "Chế độ trực tiếp";
-        }
-      });
-    });
-  </script>
 </head>
 <body>
-  <div class="top-bar">
-    <div class="status-pill">
-      <span id="status-dot" class="dot-indicator"></span>
-      <span id="status-text">Đưa camera hướng vào hình ảnh mốc...</span>
-    </div>
-    <div class="btn-group">
-      <button id="toggle-mode" class="btn-mode" type="button">Chế độ trực tiếp</button>
-    </div>
+
+  <div id="status-badge">Đang tìm ảnh mốc...</div>
+
+  <div id="hotspot-layer">
+    <button id="hs-btn-2" class="hotspot-btn" data-slot="2">2</button>
+    <button id="hs-btn-4" class="hotspot-btn" data-slot="4">4</button>
+    <button id="hs-btn-5" class="hotspot-btn" data-slot="5">5</button>
   </div>
 
-  <div class="gesture-hint">Kéo 1 ngón để xoay · 2 ngón để zoom · Chạm vào các điểm để khám phá</div>
-
-  <div id="info-card" class="info-card" role="dialog" aria-live="polite">
-    <div class="info-header">
-      <span id="info-tag" class="info-tag">Bộ phận</span>
-      <button id="close-info" class="close-btn" type="button" aria-label="Đóng">×</button>
-    </div>
-    <div id="info-title" class="info-title"></div>
-    <div id="info-desc" class="info-desc"></div>
+  <div id="detail-card">
+    <button id="detail-close" aria-label="Đóng">✕</button>
+    <div id="detail-title"></div>
+    <div id="detail-desc"></div>
   </div>
 
   <a-scene
-    mindar-image="imageTargetSrc: ./targets.mind; maxTrack: 1; filterMinCF: 0.001; filterBeta: 0.01; warmupTolerance: 8; missTolerance: 8;"
+    mindar-image="imageTargetSrc: ./targets.mind; autoStart: true; uiScanning: no; uiLoading: no; uiError: yes; filterMinCF: 0.0005; filterBeta: 0.005; missTolerance: 8; warmupTolerance: 5;"
     color-space="sRGB"
-    renderer="colorManagement: true, physicallyCorrectLights: true, antialias: true"
+    renderer="colorManagement: true"
     vr-mode-ui="enabled: false"
-    device-orientation-permission-ui="enabled: false"
-  >
-    <a-entity light="type: ambient; intensity: 1.15"></a-entity>
-    <a-entity light="type: directional; intensity: 1.7; position: 1 2 2"></a-entity>
+    device-orientation-permission-ui="enabled: false">
 
-    <a-camera
-      position="0 0 0"
-      look-controls="enabled: false"
-      cursor="rayOrigin: mouse; fuse: false"
-      raycaster="objects: .clickable"
-    ></a-camera>
+    <a-light type="ambient" intensity="1.35"></a-light>
+    <a-light type="directional" position="1 2 2" intensity="1.25"></a-light>
 
-    <a-entity id="direct-anchor"></a-entity>
+    <a-camera position="0 0 0" look-controls="enabled: false"></a-camera>
 
-    <a-entity id="ar-target" mindar-image-target="targetIndex: 0">
-      <a-entity
-        id="model-group"
-        position="0 0 0.12"
-        scale="1.45 1.45 1.45"
-        smooth-target-pose="posLerp: 0.22"
-      >
-        <a-entity id="drum-rotator" rotation="0 0 0" annotations-spawner>
+    <a-entity id="marker-target" mindar-image-target="targetIndex: 0">
+      <!-- Lớp làm mượt & hoạt ảnh bước ra khỏi mặt thẻ -->
+      <a-entity id="emerge-rig" position="0 0 0.02" scale="0.08 0.08 0.08">
+        <!-- Lớp xoay & zoom bằng thao tác tay -->
+        <a-entity id="spin-rig" rotation="0 0 0" scale="1 1 1">
           <a-gltf-model
-            id="drum-model"
-            class="clickable"
-            src="https://huggingface.co/linhtrongdong26/trongdong/resolve/main/trong_ong_ong_son__dong_son_bronze_drum.glb"
-          ></a-gltf-model>
+            id="drum-3d"
+            src="https://huggingface.co/linhtrongdong26/trong.dong/resolve/main/trong_ong_ong_son__dong_son_bronze_drum.glb"
+            position="0 0 0"
+            rotation="-90 0 0"
+            scale="0.42 0.42 0.42">
+
+            <a-entity id="pt-2" position="0.0052945189637561094 1.4413025364721537 0.014014573173697531"></a-entity>
+            <a-entity id="pt-4" position="0.3367689852050094 1.2129664458723195 0.7628144876470384"></a-entity>
+            <a-entity id="pt-5" position="0.18120780602714504 0.5845211976501034 0.6247462118207635"></a-entity>
+
+          </a-gltf-model>
         </a-entity>
       </a-entity>
     </a-entity>
   </a-scene>
+
+  <script>
+    const HOTSPOT_INFO = {
+      2: {
+        title: 'Mặt trống Đông Sơn',
+        desc: 'Phần trung tâm mặt trống thường khắc ngôi sao nhiều cánh tượng trưng cho mặt trời, bao quanh là các vòng hoa văn đồng tâm, chim lạc bay, cảnh sinh hoạt cộng đồng và giã gạo.'
+      },
+      4: {
+        title: 'Tang trống (phần phình)',
+        desc: 'Phần phình lớn ngay dưới mặt trống, thường trang trí nhiều hàng họa tiết khắc chìm liên hoàn và đôi khi có hình thuyền hoặc các motif văn hóa Đông Sơn đặc trưng.'
+      },
+      5: {
+        title: 'Thân và chân trống',
+        desc: 'Phần nối tiếp xuống dưới tạo dáng cân đối, vững chãi cho trống đồng; hoa văn thường chia dải ngang hoặc ô dọc giúp tổng thể hài hòa khi trưng bày và diễn tấu.'
+      }
+    };
+
+    const sceneEl = document.querySelector('a-scene');
+    const targetEl = document.querySelector('#marker-target');
+    const emergeRig = document.querySelector('#emerge-rig');
+    const spinRig = document.querySelector('#spin-rig');
+    const modelEl = document.querySelector('#drum-3d');
+    const statusBadge = document.querySelector('#status-badge');
+    const detailCard = document.querySelector('#detail-card');
+    const detailTitle = document.querySelector('#detail-title');
+    const detailDesc = document.querySelector('#detail-desc');
+    const detailClose = document.querySelector('#detail-close');
+
+    const slots = [2, 4, 5].map((slot) => ({
+      slot,
+      ptEl: document.querySelector(`#pt-${slot}`),
+      btnEl: document.querySelector(`#hs-btn-${slot}`)
+    }));
+
+    let markerVisible = false;
+    let modelLoaded = false;
+
+    // Hoạt ảnh bước ra khỏi mặt thẻ
+    let emergeProgress = 0;
+    let isEmerging = false;
+    const BASE_EMERGE_SCALE = 1.25;
+    const TARGET_Z = 0.24;
+
+    // Xoay 1 ngón tay
+    let isDragging = false;
+    let lastX = 0;
+    let lastY = 0;
+    let targetRotX = 0;
+    let targetRotY = 0;
+    let currentRotX = 0;
+    let currentRotY = 0;
+
+    // Zoom 2 ngón tay (pinch)
+    let isPinching = false;
+    let initialPinchDist = 0;
+    let targetZoom = 1.0;
+    let currentZoom = 1.0;
+    const MIN_ZOOM = 0.6;
+    const MAX_ZOOM = 2.2;
+
+    // Làm mượt vị trí & hướng của marker để giảm rung
+    const smoothPos = new THREE.Vector3();
+    const smoothQuat = new THREE.Quaternion();
+    let hasSmoothedPose = false;
+    const worldPos = new THREE.Vector3();
+
+    function easeOutCubic(t) {
+      return 1 - Math.pow(1 - t, 3);
+    }
+
+    function refreshStatus() {
+      if (!markerVisible) {
+        statusBadge.textContent = 'Đang tìm ảnh mốc...';
+      } else if (!modelLoaded) {
+        statusBadge.textContent = 'Đã nhận nền — đang tải 3D...';
+      } else {
+        statusBadge.textContent = 'Kéo 1 ngón để xoay • Chụm 2 ngón để zoom';
+      }
+    }
+
+    function resetEmerge() {
+      emergeProgress = 0;
+      isEmerging = false;
+      hasSmoothedPose = false;
+      emergeRig.setAttribute('position', '0 0 0.02');
+      emergeRig.setAttribute('scale', '0.08 0.08 0.08');
+    }
+
+    modelEl.addEventListener('model-loaded', () => {
+      modelLoaded = true;
+      refreshStatus();
+    });
+
+    modelEl.addEventListener('model-error', () => {
+      statusBadge.textContent = 'Lỗi tải file .glb';
+    });
+
+    sceneEl.addEventListener('arError', () => {
+      statusBadge.textContent = 'Lỗi khởi tạo AR / kiểm tra targets.mind';
+    });
+
+    targetEl.addEventListener('targetFound', () => {
+      markerVisible = true;
+      emergeProgress = 0;
+      isEmerging = true;
+      hasSmoothedPose = false;
+      refreshStatus();
+    });
+
+    targetEl.addEventListener('targetLost', () => {
+      markerVisible = false;
+      isDragging = false;
+      isPinching = false;
+      resetEmerge();
+      refreshStatus();
+      slots.forEach(({ btnEl }) => {
+        btnEl.style.display = 'none';
+      });
+    });
+
+    function getTouchDistance(touches) {
+      const dx = touches[0].clientX - touches[1].clientX;
+      const dy = touches[0].clientY - touches[1].clientY;
+      return Math.hypot(dx, dy);
+    }
+
+    window.addEventListener('touchstart', (e) => {
+      if (!markerVisible) return;
+      if (e.target.closest('.hotspot-btn') || e.target.closest('#detail-card')) return;
+
+      if (e.touches.length === 2) {
+        isPinching = true;
+        isDragging = false;
+        initialPinchDist = getTouchDistance(e.touches);
+      } else if (e.touches.length === 1 && !isPinching) {
+        isDragging = true;
+        lastX = e.touches[0].clientX;
+        lastY = e.touches[0].clientY;
+      }
+    }, { passive: true });
+
+    window.addEventListener('touchmove', (e) => {
+      if (!markerVisible) return;
+
+      if (isPinching && e.touches.length === 2) {
+        const dist = getTouchDistance(e.touches);
+        if (initialPinchDist > 0) {
+          const factor = dist / initialPinchDist;
+          targetZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, currentZoom * factor));
+          initialPinchDist = dist;
+        }
+      } else if (isDragging && e.touches.length === 1) {
+        const x = e.touches[0].clientX;
+        const y = e.touches[0].clientY;
+        const dx = x - lastX;
+        const dy = y - lastY;
+        lastX = x;
+        lastY = y;
+
+        targetRotY += dx * 0.5;
+        targetRotX = Math.max(-65, Math.min(65, targetRotX + dy * 0.4));
+      }
+    }, { passive: true });
+
+    window.addEventListener('touchend', (e) => {
+      if (e.touches.length < 2) {
+        isPinching = false;
+      }
+      if (e.touches.length === 0) {
+        isDragging = false;
+      } else if (e.touches.length === 1) {
+        isDragging = true;
+        lastX = e.touches[0].clientX;
+        lastY = e.touches[0].clientY;
+      }
+    });
+
+    // Hỗ trợ kéo chuột / con lăn trên máy tính
+    window.addEventListener('mousedown', (e) => {
+      if (!markerVisible || e.button !== 0) return;
+      if (e.target.closest('.hotspot-btn') || e.target.closest('#detail-card')) return;
+      isDragging = true;
+      lastX = e.clientX;
+      lastY = e.clientY;
+    });
+
+    window.addEventListener('mousemove', (e) => {
+      if (!isDragging || !markerVisible) return;
+      const dx = e.clientX - lastX;
+      const dy = e.clientY - lastY;
+      lastX = e.clientX;
+      lastY = e.clientY;
+      targetRotY += dx * 0.5;
+      targetRotX = Math.max(-65, Math.min(65, targetRotX + dy * 0.4));
+    });
+
+    window.addEventListener('mouseup', () => {
+      isDragging = false;
+    });
+
+    window.addEventListener('wheel', (e) => {
+      if (!markerVisible) return;
+      const delta = e.deltaY > 0 ? -0.1 : 0.1;
+      targetZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, targetZoom + delta));
+    }, { passive: true });
+
+    document.querySelectorAll('.hotspot-btn').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const slot = btn.dataset.slot;
+        const info = HOTSPOT_INFO[slot];
+        document.querySelectorAll('.hotspot-btn').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        detailTitle.textContent = info.title;
+        detailDesc.textContent = info.desc;
+        detailCard.style.display = 'block';
+      });
+    });
+
+    detailClose.addEventListener('click', (e) => {
+      e.stopPropagation();
+      detailCard.style.display = 'none';
+      document.querySelectorAll('.hotspot-btn').forEach((b) => b.classList.remove('active'));
+    });
+
+    let lastTime = performance.now();
+
+    function updateLoop(now) {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+
+      if (markerVisible) {
+        // Làm mượt nhẹ chuyển động khung của targetObj để giảm rung
+        const targetObj = targetEl.object3D;
+        if (targetObj) {
+          if (!hasSmoothedPose) {
+            smoothPos.copy(targetObj.position);
+            smoothQuat.copy(targetObj.quaternion);
+            hasSmoothedPose = true;
+          } else {
+            const posAlpha = 1 - Math.exp(-14 * dt);
+            const rotAlpha = 1 - Math.exp(-12 * dt);
+            smoothPos.lerp(targetObj.position, posAlpha);
+            smoothQuat.slerp(targetObj.quaternion, rotAlpha);
+            targetObj.position.copy(smoothPos);
+            targetObj.quaternion.copy(smoothQuat);
+          }
+        }
+
+        // Hoạt ảnh bước ra khỏi mặt thẻ
+        if (isEmerging) {
+          emergeProgress = Math.min(1, emergeProgress + dt * 1.4);
+          const eased = easeOutCubic(emergeProgress);
+          const zPos = 0.02 + eased * (TARGET_Z - 0.02);
+          const sVal = 0.08 + eased * (BASE_EMERGE_SCALE - 0.08);
+          emergeRig.setAttribute('position', `0 0 ${zPos.toFixed(4)}`);
+          emergeRig.setAttribute('scale', `${sVal.toFixed(4)} ${sVal.toFixed(4)} ${sVal.toFixed(4)}`);
+          if (emergeProgress >= 1) {
+            isEmerging = false;
+          }
+        }
+
+        // Làm mượt xoay và zoom theo tay
+        const rotLerp = 1 - Math.exp(-16 * dt);
+        currentRotX += (targetRotX - currentRotX) * rotLerp;
+        currentRotY += (targetRotY - currentRotY) * rotLerp;
+        currentZoom += (targetZoom - currentZoom) * rotLerp;
+
+        spinRig.setAttribute('rotation', `${currentRotX.toFixed(2)} ${currentRotY.toFixed(2)} 0`);
+        spinRig.setAttribute('scale', `${currentZoom.toFixed(3)} ${currentZoom.toFixed(3)} ${currentZoom.toFixed(3)}`);
+      }
+
+      const cam = sceneEl && sceneEl.camera;
+      if (markerVisible && cam) {
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+
+        slots.forEach(({ ptEl, btnEl }) => {
+          if (!ptEl || !ptEl.object3D) return;
+          ptEl.object3D.getWorldPosition(worldPos);
+          worldPos.project(cam);
+
+          const behindCamera = worldPos.z > 1;
+          const x = (worldPos.x * 0.5 + 0.5) * w;
+          const y = (-worldPos.y * 0.5 + 0.5) * h;
+
+          if (!behindCamera && x >= 0 && x <= w && y >= 0 && y <= h) {
+            btnEl.style.display = 'flex';
+            btnEl.style.left = `${x}px`;
+            btnEl.style.top = `${y}px`;
+          } else {
+            btnEl.style.display = 'none';
+          }
+        });
+      }
+
+      requestAnimationFrame(updateLoop);
+    }
+
+    requestAnimationFrame(updateLoop);
+  </script>
 </body>
 </html>
