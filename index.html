@@ -244,13 +244,13 @@
     <a-entity id="marker-target" mindar-image-target="targetIndex: 0">
       <!-- Lớp búng ra từ mặt hình ảnh mốc -->
       <a-entity id="emerge-rig" position="0 0 0.01" scale="0.01 0.01 0.01" visible="false">
-        <!-- Mặc định quay thẳng mặt trống về phía người xem khi búng ra -->
-        <a-entity id="spin-rig" rotation="90 0 0" scale="1 1 1">
+        <!-- Lớp xoay & zoom theo người dùng; giữ hướng mặt trống khi mới búng ra -->
+        <a-entity id="spin-rig" rotation="0 0 0" scale="1 1 1">
           <a-gltf-model
             id="drum-3d"
             src="https://huggingface.co/linhtrongdong26/trong.dong/resolve/main/trong_ong_ong_son__dong_son_bronze_drum.glb"
             position="0 0 0"
-            rotation="-90 0 0"
+            rotation="90 0 0"
             scale="0.42 0.42 0.42">
 
             <a-entity id="pt-1" position="0.0052945189637561094 1.4413025364721537 0.014014573173697531"></a-entity>
@@ -306,8 +306,8 @@
     const BASE_EMERGE_SCALE = 1.25;
     const TARGET_Z = 0.28;
 
-    // Hướng mặc định ban đầu: quay thẳng mặt trống về phía người xem khi búng ra
-    const DEFAULT_ROT_X = 90;
+    // Hướng mặc định ban đầu: mặt trống quay thẳng ra phía người xem
+    const DEFAULT_ROT_X = 0;
     const DEFAULT_ROT_Y = 0;
 
     // Xoay 1 ngón tay (chỉ đổi khi người dùng kéo)
@@ -449,7 +449,7 @@
         lastY = y;
 
         targetRotY += dx * 0.5;
-        targetRotX = Math.max(15, Math.min(155, targetRotX + dy * 0.4));
+        targetRotX = Math.max(-70, Math.min(70, targetRotX + dy * 0.4));
       }
     }, { passive: true });
 
@@ -483,7 +483,7 @@
       lastX = e.clientX;
       lastY = e.clientY;
       targetRotY += dx * 0.5;
-      targetRotX = Math.max(15, Math.min(155, targetRotX + dy * 0.4));
+      targetRotX = Math.max(-70, Math.min(70, targetRotX + dy * 0.4));
     });
 
     window.addEventListener('mouseup', () => {
