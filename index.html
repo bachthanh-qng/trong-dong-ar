@@ -16,13 +16,17 @@
       font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     }
 
-    body {
+    html, body {
       overflow: hidden;
-      background: #0b0f17;
+      background: transparent !important;
       color: #f8fafc;
       width: 100vw;
       height: 100vh;
       touch-action: none;
+    }
+
+    a-scene, canvas.a-canvas {
+      background: transparent !important;
     }
 
     .a-enter-vr,
@@ -170,91 +174,39 @@
   </style>
 
   <script>
-    const GLB_RELEASE_URL = "https://github.com/buiduongdieulinhqng-ai/trong-dong-ar/releases/download/v1.0/trong_ong_ong_son__dong_son_bronze_drum.glb";
-
-    // Đường dẫn file ghi âm trống đồng thực tế (đặt cùng thư mục repo nếu có)
-    const AUDIO_FILES = {
-      drum: "./drum-hit.mp3",
-      "hotspot-2": "./drum-face.mp3",
-      "hotspot-4": "./drum-waist.mp3",
-      "hotspot-5": "./drum-body.mp3"
-    };
-
     const PART_ANNOTATIONS = [
       {
         id: "hotspot-2",
         shortLabel: "Mat trong: Tao am vang chinh & cao do",
-        tag: "Mặt trống · Âm thanh",
+        tag: "Mặt trống · Cấu tạo",
         title: "Mặt trống — Tạo âm vang chính",
         description: "Mặt trống là vùng phát âm chủ đạo, rung động khi đánh để tạo cao độ và tiếng trống rõ nét.",
         position: "0.0052945189637561094 1.4413025364721537 0.014014573173697531",
-        color: "#f59e0b",
-        fallbackFreq: 145
+        color: "#f59e0b"
       },
       {
         id: "hotspot-4",
         shortLabel: "Tang trong: Dan am & dieu hoa vang",
-        tag: "Tang trống · Âm thanh",
+        tag: "Tang trống · Cấu tạo",
         title: "Tang trống — Dẫn & điều hòa âm",
         description: "Tang trống dẫn truyền dao động từ mặt xuống thân, giúp âm thanh liền mạch và bớt chát.",
         position: "0.3367689852050094 1.2129664458723195 0.7628144876470384",
-        color: "#38bdf8",
-        fallbackFreq: 118
+        color: "#38bdf8"
       },
       {
         id: "hotspot-5",
         shortLabel: "Than trong: Cong huong & vang xa",
-        tag: "Thân trống · Âm thanh",
+        tag: "Thân trống · Cấu tạo",
         title: "Thân trống — Cộng hưởng vang xa",
         description: "Thân trống đóng vai trò buồng cộng hưởng, khuếch đại độ trầm và giúp tiếng trống vang xa hơn.",
         position: "0.18120780602714504 0.5845211976501034 0.6247462118207635",
-        color: "#22c55e",
-        fallbackFreq: 92
+        color: "#22c55e"
       }
     ];
 
-    let soundEnabled = true;
     let isPopAnimating = false;
     let currentFallbackMode = false;
-    let audioCtx = null;
 
-    function playFallbackSynth(baseFreq = 115) {
-      try {
-        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-        if (!AudioContextClass) return;
-        if (!audioCtx) audioCtx = new AudioContextClass();
-        if (audioCtx.state === "suspended") audioCtx.resume();
-
-        const now = audioCtx.currentTime;
-        const osc = audioCtx.createOscillator();
-        const gain = audioCtx.createGain();
-        osc.type = "sine";
-        osc.frequency.setValueAtTime(baseFreq, now);
-        gain.gain.setValueAtTime(0.0001, now);
-        gain.gain.linearRampToValueAtTime(0.2, now + 0.015);
-        gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.1);
-        osc.connect(gain);
-        gain.connect(audioCtx.destination);
-        osc.start(now);
-        osc.stop(now + 1.15);
-      } catch (e) {}
-    }
-
-    function playDrumAudio(key = "drum", fallbackFreq = 115) {
-      if (!soundEnabled) return;
-      const src = AUDIO_FILES[key];
-      if (!src) {
-        playFallbackSynth(fallbackFreq);
-        return;
-      }
-      const player = new Audio(src);
-      player.play().catch(() => {
-        // Nếu chưa upload file ghi âm thực tế thì dự phòng bằng âm tổng hợp nhẹ
-        playFallbackSynth(fallbackFreq);
-      });
-    }
-
-    // Chỉ làm mượt vị trí của #model-group khi đang bám ảnh mốc và không chạy hiệu ứng pop-out
     AFRAME.registerComponent("smooth-target-pose", {
       schema: {
         posLerp: { type: "number", default: 0.22 }
@@ -298,11 +250,8 @@
         const handleSelect = (evt) => {
           evt.stopPropagation();
           const data = PART_ANNOTATIONS.find((item) => item.id === this.data.partId);
-          if (data) {
-            playDrumAudio(data.id, data.fallbackFreq);
-            if (typeof window.openAnnotation === "function") {
-              window.openAnnotation(data);
-            }
+          if (data && typeof window.openAnnotation === "function") {
+            window.openAnnotation(data);
           }
         };
 
@@ -356,7 +305,7 @@
       }
     });
 
-    window.addEventListener("DOMContentLoaded", async () => {
+    window.addEventListener("DOMContentLoaded", () => {
       const sceneEl = document.querySelector("a-scene");
       const targetEl = document.querySelector("#ar-target");
       const directAnchor = document.querySelector("#direct-anchor");
@@ -372,7 +321,6 @@
       const closeBtn = document.getElementById("close-info");
       const modeBtn = document.getElementById("toggle-mode");
       const camBtn = document.getElementById("start-cam");
-      const soundBtn = document.getElementById("toggle-sound");
 
       let currentScale = 1.45;
       let currentYaw = 0;
@@ -421,18 +369,221 @@
         requestAnimationFrame(step);
       }
 
-      modelEl.addEventListener("click", (evt) => {
-        evt.stopPropagation();
-        playDrumAudio("drum", 115);
+      modelEl.addEventListener("model-loaded", () => {
+        if (!currentFallbackMode) {
+          statusText.textContent = "Đưa camera hướng vào hình ảnh mốc...";
+        }
       });
 
-      try {
-        statusText.textContent = "Đang tải mô hình trống đồng...";
-        const res = await fetch(GLB_RELEASE_URL, { mode: "cors" });
-        if (!res.ok) throw new Error("HTTP " + res.status);
-        const blob = await res.blob();
-        const blobUrl = URL.createObjectURL(blob);
-        modelEl.setAttribute("src", blobUrl);
+      modelEl.addEventListener("model-error", () => {
+        statusText.textContent = "Lỗi tải file .glb — Kiểm tra link/CORS";
+      });
+
+      let isDraggingOneFinger = false;
+      let lastX = 0;
+      let initialPinchDist = null;
+      let initialPinchScale = currentScale;
+
+      function getPinchDistance(touches) {
+        const dx = touches[0].clientX - touches[1].clientX;
+        const dy = touches[0].clientY - touches[1].clientY;
+        return Math.hypot(dx, dy);
+      }
+
+      window.addEventListener("wheel", (e) => {
+        e.preventDefault();
+        const factor = e.deltaY < 0 ? 1.12 : 0.88;
+        currentScale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, currentScale * factor));
+        applyScale();
+      }, { passive: false });
+
+      window.addEventListener("mousedown", (e) => {
+        if (e.target.closest("button, .info-card")) return;
+        isDraggingOneFinger = true;
+        lastX = e.clientX;
+      });
+
+      window.addEventListener("mousemove", (e) => {
+        if (!isDraggingOneFinger) return;
+        const dx = e.clientX - lastX;
+        lastX = e.clientX;
+        currentYaw += dx * 0.55;
+        applyYaw();
+      });
+
+      window.addEventListener("mouseup", () => {
+        isDraggingOneFinger = false;
+      });
+
+      window.addEventListener("touchstart", (e) => {
+        if (e.target.closest("button, .info-card")) return;
+        if (e.touches.length === 1) {
+          isDraggingOneFinger = true;
+          lastX = e.touches[0].clientX;
+          initialPinchDist = null;
+        } else if (e.touches.length === 2) {
+          isDraggingOneFinger = false;
+          initialPinchDist = getPinchDistance(e.touches);
+          initialPinchScale = currentScale;
+        }
+      }, { passive: true });
+
+      window.addEventListener("touchmove", (e) => {
+        if (e.touches.length === 2 && initialPinchDist) {
+          const dist = getPinchDistance(e.touches);
+          currentScale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, initialPinchScale * (dist / initialPinchDist)));
+          applyScale();
+        } else if (e.touches.length === 1 && isDraggingOneFinger) {
+          const dx = e.touches[0].clientX - lastX;
+          lastX = e.touches[0].clientX;
+          currentYaw += dx * 0.55;
+          applyYaw();
+        }
+      }, { passive: true });
+
+      window.addEventListener("touchend", (e) => {
+        if (e.touches.length === 0) {
+          isDraggingOneFinger = false;
+          initialPinchDist = null;
+        } else if (e.touches.length === 1) {
+          initialPinchDist = null;
+          lastX = e.touches[0].clientX;
+          isDraggingOneFinger = true;
+        }
+      }, { passive: true });
+
+      window.openAnnotation = function (part) {
+        infoTag.textContent = part.tag;
+        infoTitle.textContent = part.title;
+        infoDesc.textContent = part.description;
+        infoCard.classList.add("show");
+      };
+
+      closeBtn.addEventListener("click", () => {
+        infoCard.classList.remove("show");
+      });
+
+      targetEl.addEventListener("targetFound", () => {
+        if (currentFallbackMode) return;
+        statusDot.classList.add("active");
+        statusText.textContent = "Đã nhận diện ảnh mốc — Chạm vào các điểm để khám phá";
+        playPopOutEffect();
+      });
+
+      targetEl.addEventListener("targetLost", () => {
+        if (currentFallbackMode) return;
+        statusDot.classList.remove("active");
         statusText.textContent = "Đưa camera hướng vào hình ảnh mốc...";
-      } catch (e) {
-        statusText.textContent = "Không tải được .glb từ link Release — Kiểm tra CORS
+      });
+
+      sceneEl.addEventListener("arError", () => {
+        statusDot.classList.remove("active");
+        statusText.textContent = "Chưa mở được camera — Bấm 'Bật camera' hoặc kiểm tra quyền";
+      });
+
+      camBtn.addEventListener("click", async () => {
+        try {
+          const sys = sceneEl.systems["mindar-image-system"];
+
+          if (sys && typeof sys.start === "function") {
+            await sys.start();
+            statusText.textContent = "Đưa camera hướng vào hình ảnh mốc...";
+          }
+        } catch (err) {
+          statusText.textContent = "Không mở được camera — Kiểm tra quyền truy cập.";
+        }
+      });
+
+      modeBtn.addEventListener("click", () => {
+        currentFallbackMode = !currentFallbackMode;
+        isPopAnimating = false;
+        infoCard.classList.remove("show");
+
+        if (currentFallbackMode) {
+          targetEl.setAttribute("visible", "false");
+          directAnchor.appendChild(modelGroup);
+          modelGroup.setAttribute("position", "0 -0.85 -2.2");
+          currentScale = 1.8;
+          currentYaw = 25;
+          applyScale();
+          applyYaw();
+          statusDot.classList.add("active");
+          statusText.textContent = "Chế độ trực tiếp (giữ nền camera)";
+          modeBtn.textContent = "AR Ảnh mốc";
+        } else {
+          targetEl.setAttribute("visible", "true");
+          targetEl.appendChild(modelGroup);
+          modelGroup.setAttribute("position", "0 0 0.12");
+          currentScale = 1.45;
+          currentYaw = 0;
+          applyScale();
+          applyYaw();
+          statusDot.classList.remove("active");
+          statusText.textContent = "Đưa camera hướng vào hình ảnh mốc...";
+          modeBtn.textContent = "Chế độ trực tiếp";
+        }
+      });
+    });
+  </script>
+</head>
+<body>
+  <div class="top-bar">
+    <div class="status-pill">
+      <span id="status-dot" class="dot-indicator"></span>
+      <span id="status-text">Đưa camera hướng vào hình ảnh mốc...</span>
+    </div>
+    <div class="btn-group">
+      <button id="start-cam" class="btn-mode" type="button">Bật camera</button>
+      <button id="toggle-mode" class="btn-mode" type="button">Chế độ trực tiếp</button>
+    </div>
+  </div>
+
+  <div class="gesture-hint">Kéo 1 ngón để xoay · 2 ngón để zoom · Chạm vào các điểm để khám phá</div>
+
+  <div id="info-card" class="info-card" role="dialog" aria-live="polite">
+    <div class="info-header">
+      <span id="info-tag" class="info-tag">Bộ phận</span>
+      <button id="close-info" class="close-btn" type="button" aria-label="Đóng">×</button>
+    </div>
+    <div id="info-title" class="info-title"></div>
+    <div id="info-desc" class="info-desc"></div>
+  </div>
+
+  <a-scene
+    mindar-image="imageTargetSrc: ./targets.mind; maxTrack: 1; filterMinCF: 0.001; filterBeta: 0.01; warmupTolerance: 8; missTolerance: 8;"
+    color-space="sRGB"
+    renderer="colorManagement: true, physicallyCorrectLights: true, antialias: true"
+    vr-mode-ui="enabled: false"
+    device-orientation-permission-ui="enabled: false"
+  >
+    <a-entity light="type: ambient; intensity: 1.15"></a-entity>
+    <a-entity light="type: directional; intensity: 1.7; position: 1 2 2"></a-entity>
+
+    <a-camera
+      position="0 0 0"
+      look-controls="enabled: false"
+      cursor="rayOrigin: mouse; fuse: false"
+      raycaster="objects: .clickable"
+    ></a-camera>
+
+    <a-entity id="direct-anchor"></a-entity>
+
+    <a-entity id="ar-target" mindar-image-target="targetIndex: 0">
+      <a-entity
+        id="model-group"
+        position="0 0 0.12"
+        scale="1.45 1.45 1.45"
+        smooth-target-pose="posLerp: 0.22"
+      >
+        <a-entity id="drum-rotator" rotation="0 0 0" annotations-spawner>
+          <a-gltf-model
+            id="drum-model"
+            class="clickable"
+            src="https://github.com/buiduongdieulinhqng-ai/trong-dong-ar/releases/download/v1.0/trong_ong_ong_son__dong_son_bronze_drum.glb"
+          ></a-gltf-model>
+        </a-entity>
+      </a-entity>
+    </a-entity>
+  </a-scene>
+</body>
+</html>
