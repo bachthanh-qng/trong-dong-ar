@@ -18,11 +18,9 @@
       width: 100%;
       height: 100%;
       overflow: hidden;
-      background: transparent;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     }
 
-    /* Ép ẩn mọi nút VR / AR mặc định của A-Frame */
     .a-enter-vr,
     .a-enter-vr-button,
     .a-enter-ar,
@@ -118,25 +116,17 @@
 
   <a-scene
     mindar-image="imageTargetSrc: ./targets.mind; autoStart: true; uiScanning: no; uiLoading: no; uiError: yes;"
-    embedded
     color-space="sRGB"
-    renderer="colorManagement: true, alpha: true"
+    renderer="colorManagement: true"
     vr-mode-ui="enabled: false"
     device-orientation-permission-ui="enabled: false">
-
-    <a-assets>
-      <a-asset-item
-        id="drum-asset"
-        src="https://huggingface.co/linhtrongdong26/trong.dong/resolve/main/trong_ong_ong_son__dong_son_bronze_drum.glb">
-      </a-asset-item>
-    </a-assets>
 
     <a-camera position="0 0 0" look-controls="enabled: false"></a-camera>
 
     <a-entity id="marker-target" mindar-image-target="targetIndex: 0">
       <a-gltf-model
         id="drum-3d"
-        src="#drum-asset"
+        src="https://huggingface.co/linhtrongdong26/trong.dong/resolve/main/trong_ong_ong_son__dong_son_bronze_drum.glb"
         position="0 0 0.12"
         rotation="-90 0 0"
         scale="0.3 0.3 0.3">
@@ -208,37 +198,37 @@
       document.querySelectorAll('.hotspot-btn').forEach((b) => b.classList.remove('active'));
     });
 
-    sceneEl.addEventListener('renderstart', () => {
-      const cam = sceneEl.camera;
-      if (!cam) return;
+    function updateHotspots() {
+      const cam = sceneEl && sceneEl.camera;
+      if (markerVisible && cam) {
+        const w = window.innerWidth;
+        const h = window.innerHeight;
 
-      const updateHotspots = () => {
-        if (markerVisible && cam) {
-          const w = window.innerWidth;
-          const h = window.innerHeight;
+        slots.forEach(({ ptEl, btnEl }) => {
+          if (!ptEl || !ptEl.object3D) return;
+          ptEl.object3D.getWorldPosition(worldPos);
+          worldPos.project(cam);
 
-          slots.forEach(({ ptEl, btnEl }) => {
-            if (!ptEl || !ptEl.object3D) return;
-            ptEl.object3D.getWorldPosition(worldPos);
-            worldPos.project(cam);
+          const behindCamera = worldPos.z > 1;
+          const x = (worldPos.x * 0.5 + 0.5) * w;
+          const y = (-worldPos.y * 0.5 + 0.5) * h;
 
-            const behindCamera = worldPos.z > 1;
-            const x = (worldPos.x * 0.5 + 0.5) * w;
-            const y = (-worldPos.y * 0.5 + 0.5) * h;
-
-            if (!behindCamera && x >= 0 && x <= w && y >= 0 && y <= h) {
-              btnEl.style.display = 'flex';
-              btnEl.style.left = `${x}px`;
-              btnEl.style.top = `${y}px`;
-            } else {
-              btnEl.style.display = 'none';
-            }
-          });
-        }
-        requestAnimationFrame(updateHotspots);
-      };
-
+          if (!behindCamera && x >= 0 && x <= w && y >= 0 && y <= h) {
+            btnEl.style.display = 'flex';
+            btnEl.style.left = `${x}px`;
+            btnEl.style.top = `${y}px`;
+          } else {
+            btnEl.style.display = 'none';
+          }
+        });
+      }
       requestAnimationFrame(updateHotspots);
+    }
+
+    requestAnimationFrame(updateHotspots);
+  </script>
+</body>
+</html>
     });
   </script>
 </body>
