@@ -2,236 +2,49 @@
 <html lang="vi">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Trống Đồng Đông Sơn - Trải nghiệm 3D & Camera</title>
-  <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/3.5.0/model-viewer.min.js"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>Trống Đồng Đông Sơn - WebAR</title>
+  <script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-aframe.prod.js"></script>
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
     body, html {
+      margin: 0;
+      padding: 0;
       width: 100%;
       height: 100%;
       overflow: hidden;
-      background: #1a1a1a;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    }
-
-    /* Video camera làm nền toàn màn hình */
-    #camera-bg {
-      position: fixed;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      z-index: 1;
-      display: none;
-    }
-
-    /* Trình xem 3D đè lên trên camera */
-    model-viewer {
-      position: fixed;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      z-index: 2;
-      background-color: transparent;
-      --poster-color: transparent;
-    }
-
-    /* Thanh điều khiển phía trên */
-    .top-bar {
-      position: fixed;
-      top: 14px;
-      left: 14px;
-      right: 14px;
-      z-index: 10;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-      pointer-events: none;
-    }
-
-    .btn {
-      pointer-events: auto;
-      background: rgba(20, 20, 20, 0.78);
-      color: #fff;
-      border: 1px solid rgba(255, 255, 255, 0.25);
-      padding: 10px 14px;
-      border-radius: 999px;
-      font-size: 14px;
-      font-weight: 600;
-      cursor: pointer;
-      backdrop-filter: blur(6px);
-    }
-
-    .btn.active {
-      background: #d97706;
-      border-color: #fbbf24;
-    }
-
-    /* Các điểm chú thích 1, 2, 3 */
-    .hotspot {
-      width: 28px;
-      height: 28px;
-      border-radius: 50%;
-      border: 2px solid #fff;
-      background: #d97706;
-      color: #fff;
-      font-weight: bold;
-      font-size: 13px;
-      cursor: pointer;
-      box-shadow: 0 2px 8px rgba(0,0,0,0.45);
-    }
-
-    /* Thẻ thông tin khi bấm vào số */
-    #info-card {
-      position: fixed;
-      bottom: 20px;
-      left: 16px;
-      right: 16px;
-      z-index: 10;
-      background: rgba(20, 20, 20, 0.88);
-      color: #fff;
-      border: 1px solid rgba(255, 255, 255, 0.2);
-      border-radius: 14px;
-      padding: 14px 16px;
-      display: none;
-      backdrop-filter: blur(8px);
-    }
-
-    #info-card h3 {
-      font-size: 16px;
-      color: #fbbf24;
-      margin-bottom: 6px;
-      display: flex;
-      justify-content: space-between;
-    }
-
-    #info-card p {
-      font-size: 14px;
-      line-height: 1.45;
-      color: #f3f4f6;
-    }
-
-    .close-btn {
-      background: none;
-      border: none;
-      color: #fff;
-      font-size: 18px;
-      cursor: pointer;
-    }
-
-    /* Thông báo hướng dẫn */
-    #hint {
-      position: fixed;
-      bottom: 20px;
-      left: 50%;
-      transform: translateX(-50%);
-      z-index: 9;
-      background: rgba(0, 0, 0, 0.72);
-      color: #fff;
-      padding: 8px 14px;
-      border-radius: 999px;
-      font-size: 13px;
-      white-space: nowrap;
-      pointer-events: none;
     }
   </style>
 </head>
 <body>
 
-  <!-- Camera nền -->
-  <video id="camera-bg" autoplay playsinline muted></video>
+  <a-scene
+    mindar-image="imageTargetSrc: ./targets.mind; autoStart: true; uiScanning: yes; uiLoading: yes; uiError: yes;"
+    color-space="sRGB"
+    renderer="colorManagement: true, physicallyCorrectLights"
+    vr-mode-ui="enabled: false"
+    device-orientation-permission-ui="enabled: false">
 
-  <!-- Nút bật camera & đặt lại góc nhìn -->
-  <div class="top-bar">
-    <button id="toggle-cam" class="btn">📷 Bật Camera</button>
-    <button id="reset-view" class="btn">🔄 Đặt lại góc</button>
-  </div>
+    <a-assets>
+      <a-asset-item
+        id="drumModel"
+        src="https://huggingface.co/linhtrongdong26/trong.dong/resolve/main/trong_ong_ong_son__dong_son_bronze_drum.glb">
+      </a-asset-item>
+    </a-assets>
 
-  <!-- Mô hình 3D Trống Đồng -->
-  <model-viewer
-    id="mv"
-    src="https://huggingface.co/linhtrongdong26/trong.dong/resolve/main/trong_ong_ong_son__dong_son_bronze_drum.glb"
-    camera-controls
-    touch-action="pan-y"
-    shadow-intensity="1"
-    exposure="1.1">
+    <a-camera position="0 0 0" look-controls="enabled: false"></a-camera>
 
-    <button class="hotspot" slot="hotspot-1" data-position="0m 0.45m 0m" data-normal="0m 1m 0m" data-title="1. Mặt trống đồng" data-desc="Trung tâm là ngôi sao nhiều cánh tượng trưng cho mặt trời, bao quanh là các vành hoa văn chim Lạc, người giã gạo, nhà sàn.">1</button>
-    <button class="hotspot" slot="hotspot-2" data-position="0.28m 0.3m 0m" data-normal="1m 0m 0m" data-title="2. Tang trống" data-desc="Phần phình ra phía trên thân trống, thường khắc hình thuyền chiến, chiến binh và các họa tiết hình học đặc trưng văn hóa Đông Sơn.">2</button>
-    <button class="hotspot" slot="hotspot-3" data-position="0.24m 0.12m 0m" data-normal="1m 0m 0m" data-title="3. Thân và chân trống" data-desc="Thân trụ đứng chia ô trang trí, chân choãi vững chãi giúp cộng hưởng âm thanh vang xa khi gõ.">3</button>
-  </model-viewer>
+    <!-- Mốc nhận diện ảnh test -->
+    <a-entity mindar-image-target="targetIndex: 0">
+      <a-gltf-model
+        src="#drumModel"
+        position="0 0 0"
+        rotation="-90 0 0"
+        scale="0.3 0.3 0.3"
+        animation="property: rotation; to: -90 360 0; loop: true; dur: 16000; easing: linear">
+      </a-gltf-model>
+    </a-entity>
+  </a-scene>
 
-  <div id="hint">Chạm & xoay 3D • Bấm "Bật Camera" để xem qua ống kính</div>
-
-  <div id="info-card">
-    <h3>
-      <span id="card-title">Tiêu đề</span>
-      <button class="close-btn" id="close-card">✕</button>
-    </h3>
-    <p id="card-desc">Nội dung mô tả</p>
-  </div>
-
-  <script>
-    const video = document.getElementById('camera-bg');
-    const toggleBtn = document.getElementById('toggle-cam');
-    const resetBtn = document.getElementById('reset-view');
-    const mv = document.getElementById('mv');
-    const infoCard = document.getElementById('info-card');
-    const cardTitle = document.getElementById('card-title');
-    const cardDesc = document.getElementById('card-desc');
-    const closeCard = document.getElementById('close-card');
-    const hint = document.getElementById('hint');
-
-    let stream = null;
-
-    // Bật / Tắt camera sau trên mọi thiết bị
-    toggleBtn.addEventListener('click', async () => {
-      if (!stream) {
-        try {
-          stream = await navigator.mediaDevices.getUserMedia({
-            video: { facingMode: { ideal: 'environment' } },
-            audio: false
-          });
-          video.srcObject = stream;
-          video.style.display = 'block';
-          toggleBtn.textContent = '⏹ Tắt Camera';
-          toggleBtn.classList.add('active');
-          hint.textContent = 'Kéo 1 ngón để xoay • 2 ngón để phóng to/thu nhỏ';
-        } catch (err) {
-          alert('Không mở được camera. Hãy mở link bằng trình duyệt Chrome (Android) hoặc Safari (iPhone) và cấp quyền Camera!');
-        }
-      } else {
-        stream.getTracks().forEach(track => track.stop());
-        stream = null;
-        video.srcObject = null;
-        video.style.display = 'none';
-        toggleBtn.textContent = '📷 Bật Camera';
-        toggleBtn.classList.remove('active');
-        hint.textContent = 'Chạm & xoay 3D • Bấm "Bật Camera" để xem qua ống kính';
-      }
-    });
-
-    // Đặt lại góc nhìn mặc định
-    resetBtn.addEventListener('click', () => {
-      mv.cameraOrbit = 'auto auto auto';
-      mv.fieldOfView = 'auto';
-    });
-
-    // Xử lý bấm các điểm chú thích 1, 2, 3
-    document.querySelectorAll('.hotspot').forEach(btn => {
-      btn.addEventListener('click', () => {
-        cardTitle.textContent = btn.dataset.title;
-        cardDesc.textContent = btn.dataset.desc;
-        infoCard.style.display = 'block';
-        hint.style.display = 'none';
-      });
-    });
-
-    closeCard.addEventListener('click', () => {
-      infoCard.style.display = 'none';
-    });
-  </script>
 </body>
 </html>
