@@ -50,7 +50,7 @@
 
     .status-pill {
       pointer-events: auto;
-      background: rgba(15, 23, 42, 0.85);
+      background: rgba(15, 23, 42, 0.88);
       backdrop-filter: blur(10px);
       border: 1px solid rgba(255, 255, 255, 0.14);
       padding: 8px 14px;
@@ -78,10 +78,11 @@
       pointer-events: auto;
       display: flex;
       gap: 8px;
+      flex-wrap: wrap;
     }
 
     .btn-mode {
-      background: rgba(30, 41, 59, 0.9);
+      background: rgba(30, 41, 59, 0.92);
       color: #fff;
       border: 1px solid rgba(255, 255, 255, 0.18);
       padding: 8px 12px;
@@ -90,12 +91,12 @@
       cursor: pointer;
     }
 
-    .zoom-hint {
+    .gesture-hint {
       position: fixed;
       left: 14px;
       bottom: 14px;
       z-index: 15;
-      background: rgba(15, 23, 42, 0.72);
+      background: rgba(15, 23, 42, 0.78);
       border: 1px solid rgba(255, 255, 255, 0.12);
       padding: 6px 12px;
       border-radius: 999px;
@@ -110,15 +111,15 @@
       right: 14px;
       bottom: 20px;
       z-index: 30;
-      background: rgba(15, 23, 42, 0.95);
+      background: rgba(15, 23, 42, 0.96);
       backdrop-filter: blur(14px);
-      border: 1px solid rgba(245, 158, 11, 0.6);
+      border: 1px solid rgba(245, 158, 11, 0.65);
       border-radius: 18px;
       padding: 16px 18px;
-      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
-      transform: translateY(140%);
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.6);
+      transform: translateY(145%);
       opacity: 0;
-      transition: transform 0.28s ease, opacity 0.28s ease;
+      transition: transform 0.25s ease, opacity 0.25s ease;
     }
 
     .info-card.show {
@@ -169,7 +170,16 @@
   </style>
 
   <script>
-    // Ý nghĩa âm thanh viết gọn trên từng bộ phận
+    const GLB_RELEASE_URL = "https://github.com/buiduongdieulinhqng-ai/trong-dong-ar/releases/download/v1.0/trong_ong_ong_son__dong_son_bronze_drum.glb";
+
+    // Đường dẫn file ghi âm trống đồng thực tế (đặt cùng thư mục repo nếu có)
+    const AUDIO_FILES = {
+      drum: "./drum-hit.mp3",
+      "hotspot-2": "./drum-face.mp3",
+      "hotspot-4": "./drum-waist.mp3",
+      "hotspot-5": "./drum-body.mp3"
+    };
+
     const PART_ANNOTATIONS = [
       {
         id: "hotspot-2",
@@ -178,7 +188,8 @@
         title: "Mặt trống — Tạo âm vang chính",
         description: "Mặt trống là vùng phát âm chủ đạo, rung động khi đánh để tạo cao độ và tiếng trống rõ nét.",
         position: "0.0052945189637561094 1.4413025364721537 0.014014573173697531",
-        color: "#f59e0b"
+        color: "#f59e0b",
+        fallbackFreq: 145
       },
       {
         id: "hotspot-4",
@@ -187,7 +198,8 @@
         title: "Tang trống — Dẫn & điều hòa âm",
         description: "Tang trống dẫn truyền dao động từ mặt xuống thân, giúp âm thanh liền mạch và bớt chát.",
         position: "0.3367689852050094 1.2129664458723195 0.7628144876470384",
-        color: "#38bdf8"
+        color: "#38bdf8",
+        fallbackFreq: 118
       },
       {
         id: "hotspot-5",
@@ -196,36 +208,65 @@
         title: "Thân trống — Cộng hưởng vang xa",
         description: "Thân trống đóng vai trò buồng cộng hưởng, khuếch đại độ trầm và giúp tiếng trống vang xa hơn.",
         position: "0.18120780602714504 0.5845211976501034 0.6247462118207635",
-        color: "#22c55e"
+        color: "#22c55e",
+        fallbackFreq: 92
       }
     ];
 
-    // Làm mượt chuyển động cho mô hình để giảm rung mà vẫn bám ảnh mốc
-    AFRAME.registerComponent("smooth-follow", {
+    let soundEnabled = true;
+    let isPopAnimating = false;
+    let currentFallbackMode = false;
+    let audioCtx = null;
+
+    function playFallbackSynth(baseFreq = 115) {
+      try {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextClass) return;
+        if (!audioCtx) audioCtx = new AudioContextClass();
+        if (audioCtx.state === "suspended") audioCtx.resume();
+
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(baseFreq, now);
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(0.2, now + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.1);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 1.15);
+      } catch (e) {}
+    }
+
+    function playDrumAudio(key = "drum", fallbackFreq = 115) {
+      if (!soundEnabled) return;
+      const src = AUDIO_FILES[key];
+      if (!src) {
+        playFallbackSynth(fallbackFreq);
+        return;
+      }
+      const player = new Audio(src);
+      player.play().catch(() => {
+        // Nếu chưa upload file ghi âm thực tế thì dự phòng bằng âm tổng hợp nhẹ
+        playFallbackSynth(fallbackFreq);
+      });
+    }
+
+    // Chỉ làm mượt vị trí của #model-group khi đang bám ảnh mốc và không chạy hiệu ứng pop-out
+    AFRAME.registerComponent("smooth-target-pose", {
       schema: {
-        factor: { type: "number", default: 0.25 }
+        posLerp: { type: "number", default: 0.22 }
       },
       init: function () {
-        this.smoothPos = new THREE.Vector3();
-        this.smoothQuat = new THREE.Quaternion();
-        this.ready = false;
+        this.desiredPos = new THREE.Vector3(0, 0, 0.12);
       },
       tick: function () {
-        const obj = this.el.object3D;
-        if (!obj.visible) {
-          this.ready = false;
-          return;
-        }
-        if (!this.ready) {
-          this.smoothPos.copy(obj.position);
-          this.smoothQuat.copy(obj.quaternion);
-          this.ready = true;
-          return;
-        }
-        this.smoothPos.lerp(obj.position, this.data.factor);
-        this.smoothQuat.slerp(obj.quaternion, this.data.factor);
-        obj.position.copy(this.smoothPos);
-        obj.quaternion.copy(this.smoothQuat);
+        if (currentFallbackMode || isPopAnimating) return;
+        const parent = this.el.parentEl;
+        if (!parent || parent.id !== "ar-target" || !parent.object3D.visible) return;
+        this.el.object3D.position.lerp(this.desiredPos, this.data.posLerp);
       }
     });
 
@@ -254,16 +295,19 @@
 
         this.el.appendChild(badge);
 
-        const handleOpen = (evt) => {
+        const handleSelect = (evt) => {
           evt.stopPropagation();
           const data = PART_ANNOTATIONS.find((item) => item.id === this.data.partId);
-          if (data && typeof window.openAnnotation === "function") {
-            window.openAnnotation(data);
+          if (data) {
+            playDrumAudio(data.id, data.fallbackFreq);
+            if (typeof window.openAnnotation === "function") {
+              window.openAnnotation(data);
+            }
           }
         };
 
-        this.el.addEventListener("click", handleOpen);
-        badge.addEventListener("click", handleOpen);
+        this.el.addEventListener("click", handleSelect);
+        badge.addEventListener("click", handleSelect);
       },
       tick: function () {
         const cam = this.el.sceneEl.camera;
@@ -312,10 +356,12 @@
       }
     });
 
-    window.addEventListener("DOMContentLoaded", () => {
+    window.addEventListener("DOMContentLoaded", async () => {
       const sceneEl = document.querySelector("a-scene");
       const targetEl = document.querySelector("#ar-target");
+      const directAnchor = document.querySelector("#direct-anchor");
       const modelGroup = document.querySelector("#model-group");
+      const drumRotator = document.querySelector("#drum-rotator");
       const modelEl = document.querySelector("#drum-model");
       const statusText = document.getElementById("status-text");
       const statusDot = document.getElementById("status-dot");
@@ -326,188 +372,67 @@
       const closeBtn = document.getElementById("close-info");
       const modeBtn = document.getElementById("toggle-mode");
       const camBtn = document.getElementById("start-cam");
+      const soundBtn = document.getElementById("toggle-sound");
 
-      let fallbackMode = false;
       let currentScale = 1.45;
+      let currentYaw = 0;
       const MIN_SCALE = 0.35;
       const MAX_SCALE = 3.5;
 
-      function applyScale(newScale) {
-        currentScale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, newScale));
+      function applyScale() {
         modelGroup.setAttribute("scale", `${currentScale} ${currentScale} ${currentScale}`);
       }
 
-      window.addEventListener("wheel", (e) => {
-        e.preventDefault();
-        const factor = e.deltaY < 0 ? 1.12 : 0.88;
-        applyScale(currentScale * factor);
-      }, { passive: false });
-
-      let initialPinchDist = null;
-      let initialPinchScale = currentScale;
-
-      function getPinchDistance(touches) {
-        const dx = touches[0].clientX - touches[1].clientX;
-        const dy = touches[0].clientY - touches[1].clientY;
-        return Math.hypot(dx, dy);
+      function applyYaw() {
+        drumRotator.setAttribute("rotation", `0 ${currentYaw} 0`);
       }
 
-      window.addEventListener("touchstart", (e) => {
-        if (e.touches.length === 2) {
-          initialPinchDist = getPinchDistance(e.touches);
-          initialPinchScale = currentScale;
+      function playPopOutEffect() {
+        if (currentFallbackMode) return;
+        isPopAnimating = true;
+
+        const targetZ = 0.12;
+        const startZ = -0.18;
+        const startScale = Math.max(0.2, currentScale * 0.25);
+
+        modelGroup.setAttribute("position", `0 0 ${startZ}`);
+        modelGroup.setAttribute("scale", `${startScale} ${startScale} ${startScale}`);
+
+        const startTime = performance.now();
+        const duration = 450;
+
+        function step(now) {
+          const t = Math.min(1, (now - startTime) / duration);
+          const ease = 1 - Math.pow(1 - t, 3);
+          const s = startScale + (currentScale - startScale) * ease;
+          const z = startZ + (targetZ - startZ) * ease;
+
+          modelGroup.setAttribute("scale", `${s} ${s} ${s}`);
+          if (!currentFallbackMode) {
+            modelGroup.setAttribute("position", `0 0 ${z}`);
+          }
+
+          if (t < 1) {
+            requestAnimationFrame(step);
+          } else {
+            isPopAnimating = false;
+          }
         }
-      }, { passive: true });
+        requestAnimationFrame(step);
+      }
 
-      window.addEventListener("touchmove", (e) => {
-        if (e.touches.length === 2 && initialPinchDist) {
-          const dist = getPinchDistance(e.touches);
-          const ratio = dist / initialPinchDist;
-          applyScale(initialPinchScale * ratio);
-        }
-      }, { passive: true });
-
-      window.addEventListener("touchend", (e) => {
-        if (e.touches.length < 2) {
-          initialPinchDist = null;
-        }
-      }, { passive: true });
-
-      window.openAnnotation = function (part) {
-        infoTag.textContent = part.tag;
-        infoTitle.textContent = part.title;
-        infoDesc.textContent = part.description;
-        infoCard.classList.add("show");
-      };
-
-      closeBtn.addEventListener("click", () => {
-        infoCard.classList.remove("show");
+      modelEl.addEventListener("click", (evt) => {
+        evt.stopPropagation();
+        playDrumAudio("drum", 115);
       });
 
-      targetEl.addEventListener("targetFound", () => {
-        if (fallbackMode) return;
-        statusDot.classList.add("active");
-        statusText.textContent = "Đã nhận diện ảnh mốc — Chạm vào chấm để xem";
-      });
-
-      targetEl.addEventListener("targetLost", () => {
-        if (fallbackMode) return;
-        statusDot.classList.remove("active");
+      try {
+        statusText.textContent = "Đang tải mô hình trống đồng...";
+        const res = await fetch(GLB_RELEASE_URL, { mode: "cors" });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const blob = await res.blob();
+        const blobUrl = URL.createObjectURL(blob);
+        modelEl.setAttribute("src", blobUrl);
         statusText.textContent = "Đưa camera hướng vào hình ảnh mốc...";
-      });
-
-      modelEl.addEventListener("model-error", () => {
-        statusText.textContent = "Lỗi tải file .glb — Kiểm tra link Release trên GitHub";
-      });
-
-      sceneEl.addEventListener("arError", () => {
-        statusDot.classList.remove("active");
-        statusText.textContent = "Chưa mở được camera — Bấm 'Bật camera' hoặc kiểm tra quyền";
-      });
-
-      camBtn.addEventListener("click", async () => {
-        try {
-          if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
-            const stream = await navigator.mediaDevices.getUserMedia({
-              video: { facingMode: "environment" },
-              audio: false
-            });
-            stream.getTracks().forEach((t) => t.stop());
-          }
-          const sys = sceneEl.systems["mindar-image-system"];
-          if (sys && !fallbackMode) {
-            sys.start();
-          }
-          statusText.textContent = "Đã cấp quyền camera — Đưa vào ảnh mốc...";
-        } catch (err) {
-          statusText.textContent = "Quyền camera bị chặn — Hãy mở link trong Chrome hoặc Safari";
-        }
-      });
-
-      modeBtn.addEventListener("click", () => {
-        fallbackMode = !fallbackMode;
-        infoCard.classList.remove("show");
-
-        if (fallbackMode) {
-          const sys = sceneEl.systems["mindar-image-system"];
-          if (sys) sys.stop();
-          document.body.appendChild(modelGroup);
-          modelGroup.setAttribute("position", "0 -0.85 -2.2");
-          modelGroup.setAttribute("rotation", "0 25 0");
-          applyScale(1.8);
-          statusDot.classList.add("active");
-          statusText.textContent = "Chế độ hiển thị trực tiếp trước camera";
-          modeBtn.textContent = "AR Ảnh mốc";
-        } else {
-          targetEl.appendChild(modelGroup);
-          modelGroup.setAttribute("position", "0 0 0.12");
-          modelGroup.setAttribute("rotation", "0 0 0");
-          applyScale(1.45);
-          const sys = sceneEl.systems["mindar-image-system"];
-          if (sys) sys.start();
-          statusDot.classList.remove("active");
-          statusText.textContent = "Đưa camera hướng vào hình ảnh mốc...";
-          modeBtn.textContent = "Chế độ trực tiếp";
-        }
-      });
-    });
-  </script>
-</head>
-<body>
-  <div class="top-bar">
-    <div class="status-pill">
-      <span id="status-dot" class="dot-indicator"></span>
-      <span id="status-text">Đưa camera hướng vào hình ảnh mốc...</span>
-    </div>
-    <div class="btn-group">
-      <button id="start-cam" class="btn-mode" type="button">Bật camera</button>
-      <button id="toggle-mode" class="btn-mode" type="button">Chế độ trực tiếp</button>
-    </div>
-  </div>
-
-  <div class="zoom-hint">Chụm 2 ngón tay hoặc cuộn chuột để phóng to / thu nhỏ</div>
-
-  <div id="info-card" class="info-card" role="dialog" aria-live="polite">
-    <div class="info-header">
-      <span id="info-tag" class="info-tag">Bộ phận</span>
-      <button id="close-info" class="close-btn" type="button" aria-label="Đóng">×</button>
-    </div>
-    <div id="info-title" class="info-title"></div>
-    <div id="info-desc" class="info-desc"></div>
-  </div>
-
-  <a-scene
-    mindar-image="imageTargetSrc: ./targets.mind; maxTrack: 1; filterMinCF: 0.001; filterBeta: 0.01; warmupTolerance: 8; missTolerance: 8;"
-    color-space="sRGB"
-    renderer="colorManagement: true, physicallyCorrectLights: true, antialias: true"
-    vr-mode-ui="enabled: false"
-    device-orientation-permission-ui="enabled: false"
-  >
-    <a-entity light="type: ambient; intensity: 1.15"></a-entity>
-    <a-entity light="type: directional; intensity: 1.7; position: 1 2 2"></a-entity>
-
-    <a-camera
-      position="0 0 0"
-      look-controls="enabled: false"
-      cursor="rayOrigin: mouse; fuse: false"
-      raycaster="objects: .clickable"
-    ></a-camera>
-
-    <a-entity id="ar-target" mindar-image-target="targetIndex: 0">
-      <a-entity
-        id="model-group"
-        position="0 0 0.12"
-        rotation="0 0 0"
-        scale="1.45 1.45 1.45"
-        smooth-follow="factor: 0.25"
-        annotations-spawner
-      >
-        <a-gltf-model
-          id="drum-model"
-          src="https://github.com/buiduongdieulinhqng-ai/trong-dong-ar/releases/download/v1.0/trong_ong_ong_son__dong_son_bronze_drum.glb"
-        ></a-gltf-model>
-      </a-entity>
-    </a-entity>
-  </a-scene>
-</body>
-</html>
+      } catch (e) {
+        statusText.textContent = "Không tải được .glb từ link Release — Kiểm tra CORS
