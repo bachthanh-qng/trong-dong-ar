@@ -13,7 +13,6 @@
       width: 100%;
       height: 100%;
       overflow: hidden;
-      background: #000;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     }
 
@@ -103,9 +102,9 @@
   </div>
 
   <a-scene
-    mindar-image="imageTargetSrc: ./targets.mind; autoStart: true; uiScanning: no; uiLoading: no; uiError: no;"
+    mindar-image="imageTargetSrc: ./targets.mind; autoStart: true; uiScanning: no; uiLoading: no; uiError: yes;"
     color-space="sRGB"
-    renderer="colorManagement: true, physicallyCorrectLights"
+    renderer="colorManagement: true"
     vr-mode-ui="enabled: false"
     device-orientation-permission-ui="enabled: false">
 
@@ -118,9 +117,7 @@
 
     <a-camera position="0 0 0" look-controls="enabled: false"></a-camera>
 
-    <!-- Vật mốc: di chuyển/xoay ảnh mốc sẽ kéo toàn bộ trống đồng và các hotspot đi theo -->
     <a-entity id="marker-target" mindar-image-target="targetIndex: 0">
-      <!-- position Z dương để sản phẩm 3D nhô/thoát khỏi mặt ảnh về phía trước -->
       <a-gltf-model
         id="drum-3d"
         src="#drum-asset"
@@ -226,6 +223,10 @@
       };
 
       requestAnimationFrame(updateHotspots);
+    });
+  </script>
+</body>
+</html>
     });
   </script>
 </body>
