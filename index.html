@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Trống Đồng Đông Sơn - WebAR</title>
+  <title>Trống Đồng - WebAR</title>
   <script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-aframe.prod.js"></script>
   <style>
@@ -51,14 +51,14 @@
       width: min(68vw, 300px);
       height: min(68vw, 300px);
       border-radius: 22px;
-      box-shadow: inset 0 0 0 1px rgba(251, 191, 36, 0.14);
+      box-shadow: inset 0 0 0 1px rgba(245, 235, 224, 0.16);
     }
 
     .reticle-corner {
       position: absolute;
       width: 26px;
       height: 26px;
-      border-color: rgba(251, 191, 36, 0.85);
+      border-color: rgba(231, 214, 192, 0.85);
       border-style: solid;
       border-width: 0;
     }
@@ -70,21 +70,21 @@
 
     #status-badge {
       position: fixed;
-      top: 16px;
+      top: 14px;
       left: 50%;
       transform: translateX(-50%);
       z-index: 25;
       display: inline-flex;
       align-items: center;
       gap: 8px;
-      background: rgba(20, 15, 11, 0.78);
+      background: rgba(24, 18, 14, 0.78);
       backdrop-filter: blur(10px);
       -webkit-backdrop-filter: blur(10px);
-      border: 1px solid rgba(245, 158, 11, 0.38);
-      color: #fef3c7;
-      font-size: 13px;
+      border: 1px solid rgba(214, 188, 155, 0.35);
+      color: #f5ebe0;
+      font-size: 12.5px;
       font-weight: 500;
-      padding: 8px 16px;
+      padding: 7px 15px;
       border-radius: 999px;
       box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
       pointer-events: none;
@@ -99,9 +99,51 @@
       width: 8px;
       height: 8px;
       border-radius: 50%;
-      background: #fbbf24;
-      box-shadow: 0 0 8px rgba(251, 191, 36, 0.85);
+      background: #d6bc9b;
+      box-shadow: 0 0 8px rgba(214, 188, 155, 0.75);
       flex-shrink: 0;
+    }
+
+    /* Banner giới thiệu tên nhạc cụ */
+    #instrument-header {
+      position: fixed;
+      top: 56px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 24;
+      pointer-events: none;
+      text-align: center;
+      background: linear-gradient(180deg, rgba(34, 24, 17, 0.82), rgba(20, 14, 10, 0.88));
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(214, 188, 155, 0.38);
+      border-radius: 16px;
+      padding: 8px 18px 9px;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.38);
+      max-width: calc(100vw - 28px);
+      transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    #instrument-header.active {
+      border-color: rgba(245, 222, 190, 0.72);
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.48), 0 0 0 3px rgba(214, 188, 155, 0.16);
+    }
+
+    .instrument-kicker {
+      font-size: 10.5px;
+      font-weight: 600;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: #d6bc9b;
+      margin-bottom: 2px;
+    }
+
+    .instrument-name {
+      font-size: 18px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      color: #fff8f0;
+      line-height: 1.2;
     }
 
     #hotspot-layer {
@@ -113,31 +155,31 @@
 
     .hotspot-btn {
       position: absolute;
-      width: 38px;
-      height: 38px;
-      margin-left: -19px;
-      margin-top: -19px;
+      width: 36px;
+      height: 36px;
+      margin-left: -18px;
+      margin-top: -18px;
       border-radius: 50%;
-      border: 2px solid rgba(255, 251, 235, 0.95);
-      background: linear-gradient(145deg, #d97706, #92400e);
-      color: #fffbeb;
-      font-size: 14px;
+      border: 2px solid rgba(250, 245, 240, 0.92);
+      background: linear-gradient(145deg, #7c4a2d, #4a2b18);
+      color: #faf5f0;
+      font-size: 13px;
       font-weight: 700;
       display: none;
       align-items: center;
       justify-content: center;
-      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45), 0 0 0 4px rgba(245, 158, 11, 0.24);
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45), 0 0 0 3px rgba(214, 188, 155, 0.2);
       pointer-events: auto;
       cursor: pointer;
       transition: transform 0.2s ease, background 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
     }
 
     .hotspot-btn.active {
-      background: linear-gradient(145deg, #fde68a, #f59e0b);
-      color: #1c1917;
+      background: linear-gradient(145deg, #f5ebe0, #d6bc9b);
+      color: #29180e;
       border-color: #ffffff;
       transform: scale(1.16);
-      box-shadow: 0 8px 22px rgba(245, 158, 11, 0.55), 0 0 0 6px rgba(251, 191, 36, 0.32);
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5), 0 0 0 5px rgba(245, 235, 224, 0.28);
     }
 
     #detail-card {
@@ -147,11 +189,11 @@
       bottom: 18px;
       z-index: 30;
       display: none;
-      background: linear-gradient(180deg, rgba(28, 22, 17, 0.95), rgba(17, 14, 12, 0.97));
+      background: linear-gradient(180deg, rgba(30, 23, 18, 0.95), rgba(18, 14, 11, 0.97));
       backdrop-filter: blur(14px);
       -webkit-backdrop-filter: blur(14px);
-      border: 1px solid rgba(245, 158, 11, 0.45);
-      border-top: 3px solid #f59e0b;
+      border: 1px solid rgba(214, 188, 155, 0.4);
+      border-top: 3px solid #c8a27a;
       color: #f5f5f4;
       padding: 16px 44px 16px 18px;
       border-radius: 18px;
@@ -174,7 +216,7 @@
       font-size: 16px;
       font-weight: 700;
       letter-spacing: 0.01em;
-      color: #fbbf24;
+      color: #e6ccb2;
       margin-bottom: 6px;
     }
 
@@ -193,7 +235,7 @@
       border-radius: 50%;
       background: rgba(255, 255, 255, 0.1);
       border: 1px solid rgba(255, 255, 255, 0.16);
-      color: #fde68a;
+      color: #f5ebe0;
       font-size: 15px;
       line-height: 1;
       display: flex;
@@ -207,6 +249,11 @@
 
   <div id="status-badge">Đang tìm ảnh mốc...</div>
 
+  <header id="instrument-header" aria-label="Tên nhạc cụ">
+    <div class="instrument-kicker">Nhạc cụ truyền thống Việt Nam</div>
+    <div class="instrument-name">Trống Đồng</div>
+  </header>
+
   <div id="scan-reticle" aria-hidden="true">
     <div class="reticle-box">
       <span class="reticle-corner tl"></span>
@@ -216,11 +263,7 @@
     </div>
   </div>
 
-  <div id="hotspot-layer">
-    <button id="hs-btn-1" class="hotspot-btn" data-slot="1">1</button>
-    <button id="hs-btn-2" class="hotspot-btn" data-slot="2">2</button>
-    <button id="hs-btn-3" class="hotspot-btn" data-slot="3">3</button>
-  </div>
+  <div id="hotspot-layer"></div>
 
   <div id="detail-card">
     <button id="detail-close" aria-label="Đóng">✕</button>
@@ -231,33 +274,27 @@
   <a-scene
     mindar-image="imageTargetSrc: ./targets.mind; autoStart: true; uiScanning: no; uiLoading: no; uiError: yes; filterMinCF: 0.0001; filterBeta: 0.001; missTolerance: 15; warmupTolerance: 6;"
     color-space="sRGB"
-    renderer="colorManagement: true; toneMappingExposure: 1.25"
+    renderer="colorManagement: true; toneMappingExposure: 1.0"
     vr-mode-ui="enabled: false"
     device-orientation-permission-ui="enabled: false">
 
-    <a-light type="ambient" intensity="2.1" color="#fffbeb"></a-light>
-    <a-light type="directional" position="1.2 2.4 2.2" intensity="2.1" color="#fffbeb"></a-light>
-    <a-light type="directional" position="-1.5 -1.2 1.8" intensity="0.95" color="#fde68a"></a-light>
-    <a-light type="point" position="0 2.2 1.5" intensity="0.9" color="#fde68a"></a-light>
+    <a-light type="ambient" intensity="1.45" color="#fff8f0"></a-light>
+    <a-light type="directional" position="1.2 2.4 2.2" intensity="1.4" color="#fffaf5"></a-light>
+    <a-light type="directional" position="-1.5 -1.2 1.8" intensity="0.65" color="#f5ebe0"></a-light>
 
     <a-camera position="0 0 0" look-controls="enabled: false"></a-camera>
 
     <a-entity id="marker-target" mindar-image-target="targetIndex: 0">
       <!-- Lớp búng ra từ mặt hình ảnh mốc -->
       <a-entity id="emerge-rig" position="0 0 0.01" scale="0.01 0.01 0.01" visible="false">
-        <!-- Lớp xoay & zoom theo người dùng; giữ hướng mặt trống khi mới búng ra -->
+        <!-- Lớp xoay 360 độ & zoom theo người dùng; khi mới hiện mặt trống quay về hướng người xem -->
         <a-entity id="spin-rig" rotation="0 0 0" scale="1 1 1">
           <a-gltf-model
             id="drum-3d"
-            src="https://huggingface.co/linhtrongdong26/trong.dong/resolve/main/trong_ong_ong_son__dong_son_bronze_drum.glb"
+            src="./trongdong.glb"
             position="0 0 0"
-            rotation="90 0 0"
-            scale="0.42 0.42 0.42">
-
-            <a-entity id="pt-1" position="0.0052945189637561094 1.4413025364721537 0.014014573173697531"></a-entity>
-            <a-entity id="pt-2" position="0.3367689852050094 1.2129664458723195 0.7628144876470384"></a-entity>
-            <a-entity id="pt-3" position="0.18120780602714504 0.5845211976501034 0.6247462118207635"></a-entity>
-
+            rotation="0 0 0"
+            scale="0.004 0.004 0.004">
           </a-gltf-model>
         </a-entity>
       </a-entity>
@@ -265,38 +302,18 @@
   </a-scene>
 
   <script>
-    const HOTSPOT_INFO = {
-      1: {
-        title: 'Mặt trống Đông Sơn',
-        desc: 'Phần trung tâm mặt trống thường khắc ngôi sao nhiều cánh tượng trưng cho mặt trời, bao quanh là các vòng hoa văn đồng tâm, chim lạc bay, cảnh sinh hoạt cộng đồng và giã gạo.'
-      },
-      2: {
-        title: 'Tang trống (phần phình)',
-        desc: 'Phần phình lớn ngay dưới mặt trống, thường trang trí nhiều hàng họa tiết khắc chìm liên hoàn và đôi khi có hình thuyền hoặc các motif văn hóa Đông Sơn đặc trưng.'
-      },
-      3: {
-        title: 'Thân và chân trống',
-        desc: 'Phần nối tiếp xuống dưới tạo dáng cân đối, vững chãi cho trống đồng; hoa văn thường chia dải ngang hoặc ô dọc giúp tổng thể hài hòa khi trưng bày và diễn tấu.'
-      }
-    };
-
     const sceneEl = document.querySelector('a-scene');
     const targetEl = document.querySelector('#marker-target');
     const emergeRig = document.querySelector('#emerge-rig');
     const spinRig = document.querySelector('#spin-rig');
     const modelEl = document.querySelector('#drum-3d');
     const statusBadge = document.querySelector('#status-badge');
+    const instrumentHeader = document.querySelector('#instrument-header');
     const scanReticle = document.querySelector('#scan-reticle');
     const detailCard = document.querySelector('#detail-card');
     const detailTitle = document.querySelector('#detail-title');
     const detailDesc = document.querySelector('#detail-desc');
     const detailClose = document.querySelector('#detail-close');
-
-    const slots = [1, 2, 3].map((slot) => ({
-      slot,
-      ptEl: document.querySelector(`#pt-${slot}`),
-      btnEl: document.querySelector(`#hs-btn-${slot}`)
-    }));
 
     let markerVisible = false;
     let modelLoaded = false;
@@ -307,19 +324,29 @@
     const BASE_EMERGE_SCALE = 1.25;
     const TARGET_Z = 0.28;
 
-    // Hướng mặc định ban đầu: mặt trống quay thẳng ra phía người xem
-    const DEFAULT_ROT_X = 0;
-    const DEFAULT_ROT_Y = 0;
+    // Hướng mặc định ban đầu: quay về hướng người xem
+    const INITIAL_ROT_X = 0;
+    const INITIAL_ROT_Y = 0;
+    const initialQuat = new THREE.Quaternion().setFromEuler(
+      new THREE.Euler(
+        THREE.MathUtils.degToRad(INITIAL_ROT_X),
+        THREE.MathUtils.degToRad(INITIAL_ROT_Y),
+        0,
+        'YXZ'
+      )
+    );
 
-    // Xoay 1 ngón tay (chỉ đổi khi người dùng kéo)
+    // Xoay tự do 360 độ bằng quaternion (chỉ đổi khi người dùng kéo)
     let isDragging = false;
     let hasUserInteracted = false;
     let lastX = 0;
     let lastY = 0;
-    let targetRotX = DEFAULT_ROT_X;
-    let targetRotY = DEFAULT_ROT_Y;
-    let currentRotX = DEFAULT_ROT_X;
-    let currentRotY = DEFAULT_ROT_Y;
+    const targetQuat = new THREE.Quaternion().copy(initialQuat);
+    const currentQuat = new THREE.Quaternion().copy(initialQuat);
+    const deltaQuat = new THREE.Quaternion();
+    const rotAxisY = new THREE.Vector3(0, 1, 0);
+    const rotAxisX = new THREE.Vector3(1, 0, 0);
+    const invParentQuat = new THREE.Quaternion();
 
     // Zoom 2 ngón tay (pinch)
     let isPinching = false;
@@ -329,13 +356,12 @@
     const MIN_ZOOM = 0.6;
     const MAX_ZOOM = 2.2;
 
-    // Làm mượt vị trí & hướng lên chính emergeRig (không ghi đè targetObj)
+    // Làm mượt pose lên chính emergeRig (không ghi đè targetObj)
     const smoothPos = new THREE.Vector3();
     const smoothQuat = new THREE.Quaternion();
     const invTargetQuat = new THREE.Quaternion();
     const localDesiredPos = new THREE.Vector3();
     let hasSmoothedPose = false;
-    const worldPos = new THREE.Vector3();
 
     function easeOutBack(t) {
       const c1 = 1.45;
@@ -343,19 +369,18 @@
       return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
     }
 
-    function boostModelBrightness(meshRoot) {
+    function refineMaterials(meshRoot) {
       if (!meshRoot) return;
-      const warmLift = new THREE.Color('#2a1a08');
       meshRoot.traverse((node) => {
         if (node.isMesh && node.material) {
           const mats = Array.isArray(node.material) ? node.material : [node.material];
           mats.forEach((mat) => {
             if ('envMapIntensity' in mat) {
-              mat.envMapIntensity = 1.35;
+              mat.envMapIntensity = 1.0;
             }
             if (mat.emissive) {
-              mat.emissive.add(warmLift);
-              mat.emissiveIntensity = Math.max(mat.emissiveIntensity || 0, 0.22);
+              mat.emissive.set('#000000');
+              mat.emissiveIntensity = 0;
             }
             mat.needsUpdate = true;
           });
@@ -367,12 +392,14 @@
       if (!markerVisible) {
         statusBadge.textContent = 'Đang tìm ảnh mốc...';
         scanReticle.classList.remove('hidden');
+        instrumentHeader.classList.remove('active');
       } else {
         scanReticle.classList.add('hidden');
+        instrumentHeader.classList.add('active');
         if (!modelLoaded) {
           statusBadge.textContent = 'Đã nhận nền — đang tải 3D...';
         } else {
-          statusBadge.textContent = 'Kéo 1 ngón để xoay • Chụm 2 ngón để zoom';
+          statusBadge.textContent = 'Kéo 1 ngón xoay 360° • Chụm 2 ngón zoom';
         }
       }
     }
@@ -383,10 +410,8 @@
       hasSmoothedPose = false;
       hasUserInteracted = false;
 
-      targetRotX = DEFAULT_ROT_X;
-      targetRotY = DEFAULT_ROT_Y;
-      currentRotX = DEFAULT_ROT_X;
-      currentRotY = DEFAULT_ROT_Y;
+      targetQuat.copy(initialQuat);
+      currentQuat.copy(initialQuat);
 
       targetZoom = 1.0;
       currentZoom = 1.0;
@@ -395,18 +420,18 @@
       emergeRig.object3D.position.set(0, 0, 0.01);
       emergeRig.object3D.quaternion.identity();
       emergeRig.object3D.scale.set(0.01, 0.01, 0.01);
-      spinRig.setAttribute('rotation', `${DEFAULT_ROT_X} ${DEFAULT_ROT_Y} 0`);
-      spinRig.setAttribute('scale', '1 1 1');
+      spinRig.object3D.quaternion.copy(initialQuat);
+      spinRig.object3D.scale.set(1, 1, 1);
     }
 
     modelEl.addEventListener('model-loaded', (e) => {
       modelLoaded = true;
-      boostModelBrightness(e.detail && e.detail.model ? e.detail.model : modelEl.getObject3D('mesh'));
+      refineMaterials(e.detail && e.detail.model ? e.detail.model : modelEl.getObject3D('mesh'));
       refreshStatus();
     });
 
     modelEl.addEventListener('model-error', () => {
-      statusBadge.textContent = 'Lỗi tải file .glb';
+      statusBadge.textContent = 'Lỗi tải file trongdong.glb';
     });
 
     sceneEl.addEventListener('arError', () => {
@@ -427,15 +452,31 @@
       isPinching = false;
       resetPoseAndEmerge();
       refreshStatus();
-      slots.forEach(({ btnEl }) => {
-        btnEl.style.display = 'none';
-      });
     });
 
     function getTouchDistance(touches) {
       const dx = touches[0].clientX - touches[1].clientX;
       const dy = touches[0].clientY - touches[1].clientY;
       return Math.hypot(dx, dy);
+    }
+
+    const qYaw = new THREE.Quaternion();
+    const qPitch = new THREE.Quaternion();
+
+    function applyDragQuaternion(dx, dy) {
+      const yawAngle = dx * 0.0125;
+      const pitchAngle = dy * 0.0125;
+
+      qYaw.setFromAxisAngle(rotAxisY, yawAngle);
+      qPitch.setFromAxisAngle(rotAxisX, pitchAngle);
+
+      deltaQuat.multiplyQuaternions(qPitch, qYaw);
+      if (spinRig && spinRig.object3D && spinRig.object3D.parent) {
+        spinRig.object3D.parent.getWorldQuaternion(invParentQuat).invert();
+        deltaQuat.premultiply(invParentQuat).multiply(spinRig.object3D.parent.getWorldQuaternion(new THREE.Quaternion()));
+      }
+
+      targetQuat.premultiply(deltaQuat).normalize();
     }
 
     window.addEventListener('touchstart', (e) => {
@@ -472,9 +513,7 @@
         const dy = y - lastY;
         lastX = x;
         lastY = y;
-
-        targetRotY += dx * 0.5;
-        targetRotX = Math.max(-70, Math.min(70, targetRotX + dy * 0.4));
+        applyDragQuaternion(dx, dy);
       }
     }, { passive: true });
 
@@ -491,7 +530,6 @@
       }
     });
 
-    // Hỗ trợ kéo chuột / con lăn trên máy tính
     window.addEventListener('mousedown', (e) => {
       if (!markerVisible || e.button !== 0) return;
       if (e.target.closest('.hotspot-btn') || e.target.closest('#detail-card')) return;
@@ -507,8 +545,7 @@
       const dy = e.clientY - lastY;
       lastX = e.clientX;
       lastY = e.clientY;
-      targetRotY += dx * 0.5;
-      targetRotX = Math.max(-70, Math.min(70, targetRotX + dy * 0.4));
+      applyDragQuaternion(dx, dy);
     });
 
     window.addEventListener('mouseup', () => {
@@ -521,19 +558,6 @@
       const delta = e.deltaY > 0 ? -0.1 : 0.1;
       targetZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, targetZoom + delta));
     }, { passive: true });
-
-    document.querySelectorAll('.hotspot-btn').forEach((btn) => {
-      btn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        const slot = btn.dataset.slot;
-        const info = HOTSPOT_INFO[slot];
-        document.querySelectorAll('.hotspot-btn').forEach((b) => b.classList.remove('active'));
-        btn.classList.add('active');
-        detailTitle.textContent = info.title;
-        detailDesc.textContent = info.desc;
-        detailCard.style.display = 'block';
-      });
-    });
 
     detailClose.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -554,7 +578,6 @@
         let zPos = TARGET_Z;
         let sVal = BASE_EMERGE_SCALE;
 
-        // Hiệu ứng búng ra từ mặt hình ảnh mốc
         if (isEmerging) {
           emergeProgress = Math.min(1, emergeProgress + dt * 1.45);
           const eased = easeOutBack(emergeProgress);
@@ -565,7 +588,6 @@
           }
         }
 
-        // Làm mượt pose của targetObj bằng cách nội suy trên emergeObj (không đè lên targetObj)
         if (targetObj && emergeObj) {
           localDesiredPos.set(0, 0, zPos);
 
@@ -580,51 +602,23 @@
             smoothQuat.slerp(targetObj.quaternion, rotAlpha);
           }
 
-          // Quy đổi smoothPos & smoothQuat về hệ tọa độ cục bộ của targetObj
           invTargetQuat.copy(targetObj.quaternion).invert();
           emergeObj.quaternion.copy(invTargetQuat).multiply(smoothQuat);
           emergeObj.position.copy(smoothPos).sub(targetObj.position).applyQuaternion(invTargetQuat).add(localDesiredPos);
           emergeObj.scale.set(sVal, sVal, sVal);
         }
 
-        // Giữ nguyên hướng mặt trống khi búng ra cho tới khi người dùng tự xoay/zoom
         if (!hasUserInteracted) {
-          currentRotX = DEFAULT_ROT_X;
-          currentRotY = DEFAULT_ROT_Y;
+          currentQuat.copy(initialQuat);
           currentZoom = 1.0;
         } else {
-          const rotLerp = 1 - Math.exp(-15 * dt);
-          currentRotX += (targetRotX - currentRotX) * rotLerp;
-          currentRotY += (targetRotY - currentRotY) * rotLerp;
+          const rotLerp = 1 - Math.exp(-22 * dt);
+          currentQuat.slerp(targetQuat, rotLerp);
           currentZoom += (targetZoom - currentZoom) * rotLerp;
         }
 
-        spinRig.setAttribute('rotation', `${currentRotX.toFixed(2)} ${currentRotY.toFixed(2)} 0`);
-        spinRig.setAttribute('scale', `${currentZoom.toFixed(3)} ${currentZoom.toFixed(3)} ${currentZoom.toFixed(3)}`);
-      }
-
-      const cam = sceneEl && sceneEl.camera;
-      if (markerVisible && cam) {
-        const w = window.innerWidth;
-        const h = window.innerHeight;
-
-        slots.forEach(({ ptEl, btnEl }) => {
-          if (!ptEl || !ptEl.object3D) return;
-          ptEl.object3D.getWorldPosition(worldPos);
-          worldPos.project(cam);
-
-          const behindCamera = worldPos.z > 1;
-          const x = (worldPos.x * 0.5 + 0.5) * w;
-          const y = (-worldPos.y * 0.5 + 0.5) * h;
-
-          if (!behindCamera && x >= 0 && x <= w && y >= 0 && y <= h) {
-            btnEl.style.display = 'flex';
-            btnEl.style.left = `${x}px`;
-            btnEl.style.top = `${y}px`;
-          } else {
-            btnEl.style.display = 'none';
-          }
-        });
+        spinRig.object3D.quaternion.copy(currentQuat);
+        spinRig.object3D.scale.set(currentZoom, currentZoom, currentZoom);
       }
 
       requestAnimationFrame(updateLoop);
