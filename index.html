@@ -291,7 +291,6 @@
         <a-entity id="spin-rig" rotation="0 0 0" scale="1 1 1">
           <a-gltf-model
             id="drum-3d"
-            src="./trongdong.glb"
             position="0 0 0"
             rotation="0 0 0"
             scale="0.004 0.004 0.004">
@@ -302,6 +301,9 @@
   </a-scene>
 
   <script>
+    // Dán link hoặc đường dẫn file .glb của Trống đồng vào đây (nếu là link /blob/main/... trên Hugging Face thì đổi thành /resolve/main/...)
+    const GLB_URL = './trongdong.glb';
+
     const sceneEl = document.querySelector('a-scene');
     const targetEl = document.querySelector('#marker-target');
     const emergeRig = document.querySelector('#emerge-rig');
@@ -404,6 +406,15 @@
       }
     }
 
+    function applyGlbSource(url) {
+      modelLoaded = false;
+      if (!url) {
+        statusBadge.textContent = 'Chưa cấu hình link file .glb';
+        return;
+      }
+      modelEl.setAttribute('gltf-model', url);
+    }
+
     function resetPoseAndEmerge() {
       emergeProgress = 0;
       isEmerging = false;
@@ -431,7 +442,8 @@
     });
 
     modelEl.addEventListener('model-error', () => {
-      statusBadge.textContent = 'Lỗi tải file trongdong.glb';
+      modelLoaded = false;
+      statusBadge.textContent = 'Lỗi tải file .glb — kiểm tra lại link/tên file';
     });
 
     sceneEl.addEventListener('arError', () => {
@@ -564,6 +576,8 @@
       detailCard.style.display = 'none';
       document.querySelectorAll('.hotspot-btn').forEach((b) => b.classList.remove('active'));
     });
+
+    applyGlbSource(GLB_URL);
 
     let lastTime = performance.now();
 
