@@ -297,7 +297,7 @@
     <a-entity id="marker-target" mindar-image-target="targetIndex: 0">
       <!-- Lớp búng ra từ mặt hình ảnh mốc -->
       <a-entity id="emerge-rig" position="0 0 0.01" scale="0.01 0.01 0.01" visible="false">
-        <!-- Lớp xoay & zoom theo người dùng; giữ hướng mặt trống khi mới búng ra -->
+        <!-- Lớp xoay 360 độ & zoom theo người dùng -->
         <a-entity id="spin-rig" rotation="0 0 0" scale="1 1 1">
           <a-entity id="drum-anchor" rotation="90 0 0" scale="0.42 0.42 0.42">
             <a-gltf-model
@@ -307,15 +307,6 @@
               rotation="0 0 0"
               scale="1 1 1">
             </a-gltf-model>
-
-            <!-- Mô hình dự phòng tự dựng khi file .glb lỗi hoặc không tải được -->
-            <a-entity id="fallback-drum" visible="false">
-              <a-cylinder position="0 1.44 0" radius="1.05" height="0.06" color="#d97706" metalness="0.7" roughness="0.3"></a-cylinder>
-              <a-torus position="0 1.44 0" rotation="90 0 0" radius="0.35" tube="0.03" color="#fde68a" metalness="0.75" roughness="0.25"></a-torus>
-              <a-cylinder position="0 1.18 0" radius="1.16" height="0.48" open-ended="true" side="double" color="#b45309" metalness="0.65" roughness="0.35"></a-cylinder>
-              <a-cylinder position="0 0.58 0" radius="0.88" height="0.74" open-ended="true" side="double" color="#92400e" metalness="0.65" roughness="0.4"></a-cylinder>
-              <a-cylinder position="0 0.14 0" radius="1.02" height="0.24" open-ended="true" side="double" color="#78350f" metalness="0.65" roughness="0.4"></a-cylinder>
-            </a-entity>
 
             <a-entity id="pt-1" position="0.0052945189637561094 1.4413025364721537 0.014014573173697531"></a-entity>
             <a-entity id="pt-2" position="0.3367689852050094 1.2129664458723195 0.7628144876470384"></a-entity>
@@ -327,8 +318,6 @@
   </a-scene>
 
   <script>
-    const GLB_URL = 'https://huggingface.co/linhtrongdong26/trong.dong/resolve/main/trong_ong_ong_son__dong_son_bronze_drum.glb';
-
     const HOTSPOT_INFO = {
       1: {
         title: 'Mặt trống Đông Sơn',
@@ -349,7 +338,6 @@
     const emergeRig = document.querySelector('#emerge-rig');
     const spinRig = document.querySelector('#spin-rig');
     const modelEl = document.querySelector('#drum-3d');
-    const fallbackDrumEl = document.querySelector('#fallback-drum');
     const statusBadge = document.querySelector('#status-badge');
     const scanReticle = document.querySelector('#scan-reticle');
     const detailCard = document.querySelector('#detail-card');
@@ -366,8 +354,6 @@
     let markerVisible = false;
     let modelLoaded = false;
     let modelError = false;
-    let retryCount = 0;
-    const MAX_RETRIES = 2;
 
     // Hiệu ứng búng ra từ mặt hình ảnh mốc
     let emergeProgress = 0;
@@ -378,16 +364,26 @@
     // Hướng mặc định ban đầu: mặt trống quay thẳng ra phía người xem
     const DEFAULT_ROT_X = 0;
     const DEFAULT_ROT_Y = 0;
+    const initialQuat = new THREE.Quaternion().setFromEuler(
+      new THREE.Euler(
+        THREE.MathUtils.degToRad(DEFAULT_ROT_X),
+        THREE.MathUtils.degToRad(DEFAULT_ROT_Y),
+        0,
+        'YXZ'
+      )
+    );
 
-    // Xoay 1 ngón tay (chỉ đổi khi người dùng kéo)
+    // Xoay 360 độ bằng quaternion (chỉ đổi khi người dùng kéo)
     let isDragging = false;
     let hasUserInteracted = false;
     let lastX = 0;
     let lastY = 0;
-    let targetRotX = DEFAULT_ROT_X;
-    let targetRotY = DEFAULT_ROT_Y;
-    let currentRotX = DEFAULT_ROT_X;
-    let currentRotY = DEFAULT_ROT_Y;
+    const targetQuat = new THREE.Quaternion().copy(initialQuat);
+    const currentQuat = new THREE.Quaternion().copy(initialQuat);
+    const rotAxisY = new THREE.Vector3(0, 1, 0);
+    const rotAxisX = new THREE.Vector3(1, 0, 0);
+    const qYaw = new THREE.Quaternion();
+    const qPitch = new THREE.Quaternion();
 
     // Zoom 2 ngón tay (pinch)
     let isPinching = false;
@@ -431,28 +427,6 @@
       });
     }
 
-    function activateFallbackModel() {
-      modelError = true;
-      modelLoaded = false;
-      modelEl.setAttribute('visible', 'false');
-      fallbackDrumEl.setAttribute('visible', 'true');
-      refreshStatus();
-    }
-
-    function retryLoadGlb() {
-      if (retryCount >= MAX_RETRIES || modelLoaded) {
-        activateFallbackModel();
-        return;
-      }
-      retryCount += 1;
-      statusBadge.textContent = `Đang thử tải lại 3D (${retryCount}/${MAX_RETRIES})...`;
-      const cacheBustUrl = `${GLB_URL}?retry=${retryCount}_${Date.now()}`;
-      modelEl.setAttribute('src', '');
-      requestAnimationFrame(() => {
-        modelEl.setAttribute('src', cacheBustUrl);
-      });
-    }
-
     function refreshStatus() {
       if (!markerVisible) {
         statusBadge.textContent = 'Đang tìm ảnh mốc...';
@@ -460,9 +434,9 @@
       } else {
         scanReticle.classList.add('hidden');
         if (modelLoaded) {
-          statusBadge.textContent = 'Kéo 1 ngón để xoay • Chụm 2 ngón để zoom';
+          statusBadge.textContent = 'Kéo 1 ngón xoay 360° • Chụm 2 ngón zoom';
         } else if (modelError) {
-          statusBadge.textContent = 'Không tải được .glb — đang dùng mô hình dự phòng';
+          statusBadge.textContent = 'Lỗi tải mô hình 3D Trống Đồng';
         } else {
           statusBadge.textContent = 'Đã nhận nền — đang tải 3D...';
         }
@@ -475,10 +449,8 @@
       hasSmoothedPose = false;
       hasUserInteracted = false;
 
-      targetRotX = DEFAULT_ROT_X;
-      targetRotY = DEFAULT_ROT_Y;
-      currentRotX = DEFAULT_ROT_X;
-      currentRotY = DEFAULT_ROT_Y;
+      targetQuat.copy(initialQuat);
+      currentQuat.copy(initialQuat);
 
       targetZoom = 1.0;
       currentZoom = 1.0;
@@ -487,32 +459,27 @@
       emergeRig.object3D.position.set(0, 0, 0.01);
       emergeRig.object3D.quaternion.identity();
       emergeRig.object3D.scale.set(0.01, 0.01, 0.01);
-      spinRig.setAttribute('rotation', `${DEFAULT_ROT_X} ${DEFAULT_ROT_Y} 0`);
-      spinRig.setAttribute('scale', '1 1 1');
+      spinRig.object3D.quaternion.copy(initialQuat);
+      spinRig.object3D.scale.set(1, 1, 1);
     }
 
     modelEl.addEventListener('model-loaded', (e) => {
       modelLoaded = true;
       modelError = false;
-      fallbackDrumEl.setAttribute('visible', 'false');
-      modelEl.setAttribute('visible', 'true');
       boostModelBrightness(e.detail && e.detail.model ? e.detail.model : modelEl.getObject3D('mesh'));
       refreshStatus();
     });
 
     modelEl.addEventListener('model-error', () => {
-      retryLoadGlb();
+      modelError = true;
+      modelLoaded = false;
+      refreshStatus();
     });
 
-    // Tự động chuyển sang dự phòng nếu tải file .glb quá 10 giây
-    setTimeout(() => {
-      if (!modelLoaded && !modelError) {
-        retryLoadGlb();
-      }
-    }, 10000);
-
-    sceneEl.addEventListener('arError', () => {
-      statusBadge.textContent = 'Lỗi khởi tạo AR / kiểm tra targets.mind';
+    sceneEl.addEventListener('arError', (e) => {
+      const detail = e && e.detail ? (e.detail.error || JSON.stringify(e.detail)) : '';
+      console.error('MindAR arError:', detail);
+      statusBadge.textContent = detail ? `Lỗi khởi tạo AR: ${detail}` : 'Lỗi khởi tạo AR / kiểm tra camera & targets.mind';
     });
 
     targetEl.addEventListener('targetFound', () => {
@@ -540,7 +507,19 @@
       return Math.hypot(dx, dy);
     }
 
-    window.addEventListener('touchstart', (e) => {
+    function applyDragQuaternion(dx, dy) {
+      const yawAngle = dx * 0.014;
+      const pitchAngle = dy * 0.014;
+
+      qYaw.setFromAxisAngle(rotAxisY, yawAngle);
+      qPitch.setFromAxisAngle(rotAxisX, pitchAngle);
+
+      targetQuat.premultiply(qYaw);
+      targetQuat.multiply(qPitch);
+      targetQuat.normalize();
+    }
+
+    function onTouchStart(e) {
       if (!markerVisible) return;
       if (e.target.closest('.hotspot-btn') || e.target.closest('#detail-card')) return;
 
@@ -555,9 +534,9 @@
         lastX = e.touches[0].clientX;
         lastY = e.touches[0].clientY;
       }
-    }, { passive: true });
+    }
 
-    window.addEventListener('touchmove', (e) => {
+    function onTouchMove(e) {
       if (!markerVisible) return;
 
       if (isPinching && e.touches.length === 2) {
@@ -574,13 +553,11 @@
         const dy = y - lastY;
         lastX = x;
         lastY = y;
-
-        targetRotY += dx * 0.5;
-        targetRotX = Math.max(-70, Math.min(70, targetRotX + dy * 0.4));
+        applyDragQuaternion(dx, dy);
       }
-    }, { passive: true });
+    }
 
-    window.addEventListener('touchend', (e) => {
+    function onTouchEnd(e) {
       if (e.touches.length < 2) {
         isPinching = false;
       }
@@ -591,38 +568,41 @@
         lastX = e.touches[0].clientX;
         lastY = e.touches[0].clientY;
       }
-    });
+    }
+
+    document.addEventListener('touchstart', onTouchStart, { passive: true, capture: true });
+    document.addEventListener('touchmove', onTouchMove, { passive: true, capture: true });
+    document.addEventListener('touchend', onTouchEnd, { passive: true, capture: true });
 
     // Hỗ trợ kéo chuột / con lăn trên máy tính
-    window.addEventListener('mousedown', (e) => {
+    document.addEventListener('mousedown', (e) => {
       if (!markerVisible || e.button !== 0) return;
       if (e.target.closest('.hotspot-btn') || e.target.closest('#detail-card')) return;
       isDragging = true;
       hasUserInteracted = true;
       lastX = e.clientX;
       lastY = e.clientY;
-    });
+    }, true);
 
-    window.addEventListener('mousemove', (e) => {
+    document.addEventListener('mousemove', (e) => {
       if (!isDragging || !markerVisible) return;
       const dx = e.clientX - lastX;
       const dy = e.clientY - lastY;
       lastX = e.clientX;
       lastY = e.clientY;
-      targetRotY += dx * 0.5;
-      targetRotX = Math.max(-70, Math.min(70, targetRotX + dy * 0.4));
-    });
+      applyDragQuaternion(dx, dy);
+    }, true);
 
-    window.addEventListener('mouseup', () => {
+    document.addEventListener('mouseup', () => {
       isDragging = false;
-    });
+    }, true);
 
-    window.addEventListener('wheel', (e) => {
+    document.addEventListener('wheel', (e) => {
       if (!markerVisible) return;
       hasUserInteracted = true;
       const delta = e.deltaY > 0 ? -0.1 : 0.1;
       targetZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, targetZoom + delta));
-    }, { passive: true });
+    }, { passive: true, capture: true });
 
     document.querySelectorAll('.hotspot-btn').forEach((btn) => {
       btn.addEventListener('click', (e) => {
@@ -691,18 +671,16 @@
 
         // Giữ nguyên hướng mặt trống khi búng ra cho tới khi người dùng tự xoay/zoom
         if (!hasUserInteracted) {
-          currentRotX = DEFAULT_ROT_X;
-          currentRotY = DEFAULT_ROT_Y;
+          currentQuat.copy(initialQuat);
           currentZoom = 1.0;
         } else {
-          const rotLerp = 1 - Math.exp(-15 * dt);
-          currentRotX += (targetRotX - currentRotX) * rotLerp;
-          currentRotY += (targetRotY - currentRotY) * rotLerp;
+          const rotLerp = 1 - Math.exp(-22 * dt);
+          currentQuat.slerp(targetQuat, rotLerp);
           currentZoom += (targetZoom - currentZoom) * rotLerp;
         }
 
-        spinRig.setAttribute('rotation', `${currentRotX.toFixed(2)} ${currentRotY.toFixed(2)} 0`);
-        spinRig.setAttribute('scale', `${currentZoom.toFixed(3)} ${currentZoom.toFixed(3)} ${currentZoom.toFixed(3)}`);
+        spinRig.object3D.quaternion.copy(currentQuat);
+        spinRig.object3D.scale.set(currentZoom, currentZoom, currentZoom);
       }
 
       const cam = sceneEl && sceneEl.camera;
