@@ -30,6 +30,139 @@
       display: none !important;
     }
 
+    /* Màn hình Hướng dẫn trải nghiệm AR khi mới vào web */
+    #guide-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: rgba(14, 10, 6, 0.84);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      transition: opacity 0.35s ease, visibility 0.35s ease;
+    }
+
+    #guide-overlay.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .guide-modal {
+      width: 100%;
+      max-width: 390px;
+      background: linear-gradient(180deg, rgba(36, 25, 13, 0.96), rgba(20, 14, 9, 0.98));
+      border: 1px solid rgba(251, 191, 36, 0.45);
+      border-top: 3px solid #f59e0b;
+      border-radius: 22px;
+      padding: 24px 20px 20px;
+      color: #fffbeb;
+      box-shadow: 0 20px 48px rgba(0, 0, 0, 0.65);
+      animation: modalPop 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    @keyframes modalPop {
+      from {
+        opacity: 0;
+        transform: scale(0.94) translateY(12px);
+      }
+      to {
+        opacity: 1;
+        transform: scale(1) translateY(0);
+      }
+    }
+
+    .guide-title {
+      font-size: 17px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-align: center;
+      color: #fbbf24;
+      margin: 0 0 18px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid rgba(251, 191, 36, 0.22);
+    }
+
+    .guide-list {
+      list-style: none;
+      margin: 0 0 22px;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 13px;
+    }
+
+    .guide-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      font-size: 14px;
+      line-height: 1.5;
+      color: #f5f5f4;
+    }
+
+    .guide-num {
+      flex-shrink: 0;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: linear-gradient(145deg, #d97706, #92400e);
+      border: 1px solid rgba(255, 251, 235, 0.75);
+      color: #fffbeb;
+      font-size: 12.5px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-top: 1px;
+    }
+
+    #guide-start-btn {
+      width: 100%;
+      padding: 13px 18px;
+      border-radius: 14px;
+      border: 1px solid rgba(255, 251, 235, 0.7);
+      background: linear-gradient(145deg, #fde68a, #f59e0b);
+      color: #1c1917;
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      cursor: pointer;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+      transition: transform 0.15s ease, filter 0.15s ease;
+    }
+
+    #guide-start-btn:active {
+      transform: scale(0.98);
+      filter: brightness(0.95);
+    }
+
+    /* Nút mở lại hướng dẫn nhỏ gọn */
+    #help-btn {
+      position: fixed;
+      top: 14px;
+      right: 14px;
+      z-index: 27;
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: rgba(20, 15, 11, 0.84);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(251, 191, 36, 0.48);
+      color: #fde68a;
+      font-size: 14px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
+    }
+
     /* Tên nhạc cụ 1 dòng trang trí phía trên */
     #instrument-banner {
       position: fixed;
@@ -52,7 +185,7 @@
         inset 0 1px 0 rgba(254, 243, 199, 0.25);
       pointer-events: none;
       white-space: nowrap;
-      max-width: calc(100vw - 24px);
+      max-width: calc(100vw - 108px);
     }
 
     #instrument-banner .title-text {
@@ -251,6 +384,34 @@
 </head>
 <body>
 
+  <!-- Hộp thoại Hướng dẫn trải nghiệm AR -->
+  <div id="guide-overlay" role="dialog" aria-modal="true" aria-labelledby="guide-heading">
+    <div class="guide-modal">
+      <h2 id="guide-heading" class="guide-title">HƯỚNG DẪN TRẢI NGHIỆM AR</h2>
+      <ol class="guide-list">
+        <li class="guide-item">
+          <span class="guide-num">1</span>
+          <span>Lật thẻ bài về mặt có dòng chữ BÁCH ÂM.</span>
+        </li>
+        <li class="guide-item">
+          <span class="guide-num">2</span>
+          <span>Đưa mặt thẻ có chữ BÁCH ÂM hướng về phía camera.</span>
+        </li>
+        <li class="guide-item">
+          <span class="guide-num">3</span>
+          <span>Giữ thẻ cố định trong khung hình, chờ hệ thống nhận diện.</span>
+        </li>
+        <li class="guide-item">
+          <span class="guide-num">4</span>
+          <span>Khi thẻ được nhận diện thành công, mô hình nhạc cụ 3D sẽ xuất hiện, cho phép bạn khám phá hình dáng và cấu tạo của nhạc cụ.</span>
+        </li>
+      </ol>
+      <button id="guide-start-btn" type="button">Bắt đầu trải nghiệm</button>
+    </div>
+  </div>
+
+  <button id="help-btn" type="button" aria-label="Xem hướng dẫn">?</button>
+
   <div id="instrument-banner" aria-label="Nhạc cụ: Trống đồng">
     <span class="ornament" aria-hidden="true"></span>
     <span class="title-text">TRỐNG ĐỒNG</span>
@@ -325,7 +486,7 @@
       },
       2: {
         title: 'Tang trống (phần phình)',
-        desc: 'Phần phình lớn ngay dưới mặt trống, thường trang trí nhiều hàng họa tiết khắc chìm liên hoàn và đôi khi có hình thuyền hoặc các motif văn hóa Đông Sơn đặc trưng.'
+        desc: 'Phần phình lớn ngay dưới mặt trống, thường trang trí nhiều hàng họa tiết khắc chìm liên hoàn và đôi khi có hình thuyền hoặc các nét đặc trưng của văn hóa Đông Sơn.'
       },
       3: {
         title: 'Thân và chân trống',
@@ -344,6 +505,24 @@
     const detailTitle = document.querySelector('#detail-title');
     const detailDesc = document.querySelector('#detail-desc');
     const detailClose = document.querySelector('#detail-close');
+
+    // Điều khiển màn hình hướng dẫn
+    const guideOverlay = document.querySelector('#guide-overlay');
+    const guideStartBtn = document.querySelector('#guide-start-btn');
+    const helpBtn = document.querySelector('#help-btn');
+    let isGuideOpen = true;
+
+    guideStartBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      guideOverlay.classList.add('hidden');
+      isGuideOpen = false;
+    });
+
+    helpBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      guideOverlay.classList.remove('hidden');
+      isGuideOpen = true;
+    });
 
     const slots = [1, 2, 3].map((slot) => ({
       slot,
@@ -520,8 +699,8 @@
     }
 
     function onTouchStart(e) {
-      if (!markerVisible) return;
-      if (e.target.closest('.hotspot-btn') || e.target.closest('#detail-card')) return;
+      if (!markerVisible || isGuideOpen) return;
+      if (e.target.closest('.hotspot-btn') || e.target.closest('#detail-card') || e.target.closest('#help-btn')) return;
 
       if (e.touches.length === 2) {
         isPinching = true;
@@ -537,7 +716,7 @@
     }
 
     function onTouchMove(e) {
-      if (!markerVisible) return;
+      if (!markerVisible || isGuideOpen) return;
 
       if (isPinching && e.touches.length === 2) {
         const dist = getTouchDistance(e.touches);
@@ -563,7 +742,7 @@
       }
       if (e.touches.length === 0) {
         isDragging = false;
-      } else if (e.touches.length === 1) {
+      } else if (e.touches.length === 1 && !isGuideOpen) {
         isDragging = true;
         lastX = e.touches[0].clientX;
         lastY = e.touches[0].clientY;
@@ -576,8 +755,8 @@
 
     // Hỗ trợ kéo chuột / con lăn trên máy tính
     document.addEventListener('mousedown', (e) => {
-      if (!markerVisible || e.button !== 0) return;
-      if (e.target.closest('.hotspot-btn') || e.target.closest('#detail-card')) return;
+      if (!markerVisible || isGuideOpen || e.button !== 0) return;
+      if (e.target.closest('.hotspot-btn') || e.target.closest('#detail-card') || e.target.closest('#help-btn')) return;
       isDragging = true;
       hasUserInteracted = true;
       lastX = e.clientX;
@@ -585,7 +764,7 @@
     }, true);
 
     document.addEventListener('mousemove', (e) => {
-      if (!isDragging || !markerVisible) return;
+      if (!isDragging || !markerVisible || isGuideOpen) return;
       const dx = e.clientX - lastX;
       const dy = e.clientY - lastY;
       lastX = e.clientX;
@@ -598,7 +777,7 @@
     }, true);
 
     document.addEventListener('wheel', (e) => {
-      if (!markerVisible) return;
+      if (!markerVisible || isGuideOpen) return;
       hasUserInteracted = true;
       const delta = e.deltaY > 0 ? -0.1 : 0.1;
       targetZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, targetZoom + delta));
