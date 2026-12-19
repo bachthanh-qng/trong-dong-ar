@@ -7,7 +7,7 @@
   <script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-aframe.prod.js"></script>
   <style>
-    * {
+    *, *::before, *::after {
       box-sizing: border-box;
       -webkit-tap-highlight-color: transparent;
     }
@@ -140,12 +140,45 @@
       filter: brightness(0.95);
     }
 
-    /* Nút mở lại hướng dẫn nhỏ gọn */
-    #help-btn {
+    /* Cụm nút tiện ích góc trên bên phải */
+    .top-actions {
       position: fixed;
       top: 14px;
       right: 14px;
       z-index: 27;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    /* Nút thông tin nhỏ hơn nút ? */
+    #info-btn {
+      width: 27px;
+      height: 27px;
+      border-radius: 50%;
+      background: rgba(20, 15, 11, 0.84);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(251, 191, 36, 0.44);
+      color: #fde68a;
+      font-size: 12.5px;
+      font-weight: 700;
+      font-style: italic;
+      font-family: Georgia, "Times New Roman", serif;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 5px 14px rgba(0, 0, 0, 0.35);
+      transition: transform 0.15s ease, border-color 0.15s ease;
+    }
+
+    #info-btn:active {
+      transform: scale(0.94);
+    }
+
+    /* Nút mở lại hướng dẫn nhỏ gọn */
+    #help-btn {
       width: 34px;
       height: 34px;
       border-radius: 50%;
@@ -161,6 +194,100 @@
       justify-content: center;
       cursor: pointer;
       box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
+      transition: transform 0.15s ease, border-color 0.15s ease;
+    }
+
+    #help-btn:active {
+      transform: scale(0.94);
+    }
+
+    /* Hộp thoại thông tin tác giả / bản quyền */
+    #credit-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 110;
+      background: rgba(14, 10, 6, 0.72);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    #credit-overlay.open {
+      display: flex;
+    }
+
+    .credit-modal {
+      position: relative;
+      width: 100%;
+      max-width: 340px;
+      background: linear-gradient(180deg, rgba(36, 25, 13, 0.97), rgba(18, 13, 8, 0.99));
+      border: 1px solid rgba(251, 191, 36, 0.48);
+      border-top: 3px solid #f59e0b;
+      border-radius: 20px;
+      padding: 20px 18px 18px;
+      color: #fffbeb;
+      box-shadow: 0 18px 44px rgba(0, 0, 0, 0.65);
+      animation: modalPop 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .credit-title {
+      font-size: 15px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      color: #fbbf24;
+      margin: 0 28px 14px 0;
+    }
+
+    .credit-rows {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      font-size: 13.5px;
+      line-height: 1.45;
+      color: #f5f5f4;
+    }
+
+    .credit-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: rgba(255, 251, 235, 0.04);
+      border: 1px solid rgba(251, 191, 36, 0.14);
+    }
+
+    .credit-label {
+      color: #fcd34d;
+      font-weight: 600;
+      flex-shrink: 0;
+    }
+
+    .credit-value {
+      text-align: right;
+      color: #fffbeb;
+      font-weight: 500;
+    }
+
+    #credit-close {
+      position: absolute;
+      top: 14px;
+      right: 14px;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: #fde68a;
+      font-size: 14px;
+      line-height: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
     }
 
     /* Tên nhạc cụ 1 dòng trang trí phía trên */
@@ -185,7 +312,7 @@
         inset 0 1px 0 rgba(254, 243, 199, 0.25);
       pointer-events: none;
       white-space: nowrap;
-      max-width: calc(100vw - 108px);
+      max-width: calc(100vw - 144px);
     }
 
     #instrument-banner .title-text {
@@ -410,7 +537,32 @@
     </div>
   </div>
 
-  <button id="help-btn" type="button" aria-label="Xem hướng dẫn">?</button>
+  <!-- Hộp thoại thông tin tác giả & bản quyền -->
+  <div id="credit-overlay" role="dialog" aria-modal="true" aria-labelledby="credit-heading">
+    <div class="credit-modal">
+      <button id="credit-close" type="button" aria-label="Đóng thông tin">✕</button>
+      <h2 id="credit-heading" class="credit-title">Thông tin mô hình</h2>
+      <div class="credit-rows">
+        <div class="credit-row">
+          <span class="credit-label">Nhạc cụ</span>
+          <span class="credit-value">Trống Đồng</span>
+        </div>
+        <div class="credit-row">
+          <span class="credit-label">Người thực hiện</span>
+          <span class="credit-value">Aaannn</span>
+        </div>
+        <div class="credit-row">
+          <span class="credit-label">Giấy phép bản quyền</span>
+          <span class="credit-value">CC BY 4.0</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="top-actions">
+    <button id="info-btn" type="button" aria-label="Thông tin bản quyền">i</button>
+    <button id="help-btn" type="button" aria-label="Xem hướng dẫn">?</button>
+  </div>
 
   <div id="instrument-banner" aria-label="Nhạc cụ: Trống đồng">
     <span class="ornament" aria-hidden="true"></span>
@@ -512,6 +664,17 @@
     const helpBtn = document.querySelector('#help-btn');
     let isGuideOpen = true;
 
+    // Điều khiển hộp thoại thông tin tác giả / bản quyền
+    const infoBtn = document.querySelector('#info-btn');
+    const creditOverlay = document.querySelector('#credit-overlay');
+    const creditClose = document.querySelector('#credit-close');
+    let isCreditOpen = false;
+
+    function setCreditOpen(open) {
+      isCreditOpen = open;
+      creditOverlay.classList.toggle('open', open);
+    }
+
     guideStartBtn.addEventListener('click', (e) => {
       e.stopPropagation();
       guideOverlay.classList.add('hidden');
@@ -520,8 +683,27 @@
 
     helpBtn.addEventListener('click', (e) => {
       e.stopPropagation();
+      setCreditOpen(false);
       guideOverlay.classList.remove('hidden');
       isGuideOpen = true;
+    });
+
+    infoBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      guideOverlay.classList.add('hidden');
+      isGuideOpen = false;
+      setCreditOpen(true);
+    });
+
+    creditClose.addEventListener('click', (e) => {
+      e.stopPropagation();
+      setCreditOpen(false);
+    });
+
+    creditOverlay.addEventListener('click', (e) => {
+      if (e.target === creditOverlay) {
+        setCreditOpen(false);
+      }
     });
 
     const slots = [1, 2, 3].map((slot) => ({
@@ -698,9 +880,18 @@
       targetQuat.normalize();
     }
 
+    function isUiControl(target) {
+      return Boolean(
+        target.closest('.hotspot-btn') ||
+        target.closest('#detail-card') ||
+        target.closest('.top-actions') ||
+        target.closest('#credit-overlay')
+      );
+    }
+
     function onTouchStart(e) {
-      if (!markerVisible || isGuideOpen) return;
-      if (e.target.closest('.hotspot-btn') || e.target.closest('#detail-card') || e.target.closest('#help-btn')) return;
+      if (!markerVisible || isGuideOpen || isCreditOpen) return;
+      if (isUiControl(e.target)) return;
 
       if (e.touches.length === 2) {
         isPinching = true;
@@ -716,7 +907,7 @@
     }
 
     function onTouchMove(e) {
-      if (!markerVisible || isGuideOpen) return;
+      if (!markerVisible || isGuideOpen || isCreditOpen) return;
 
       if (isPinching && e.touches.length === 2) {
         const dist = getTouchDistance(e.touches);
@@ -742,7 +933,7 @@
       }
       if (e.touches.length === 0) {
         isDragging = false;
-      } else if (e.touches.length === 1 && !isGuideOpen) {
+      } else if (e.touches.length === 1 && !isGuideOpen && !isCreditOpen) {
         isDragging = true;
         lastX = e.touches[0].clientX;
         lastY = e.touches[0].clientY;
@@ -755,8 +946,8 @@
 
     // Hỗ trợ kéo chuột / con lăn trên máy tính
     document.addEventListener('mousedown', (e) => {
-      if (!markerVisible || isGuideOpen || e.button !== 0) return;
-      if (e.target.closest('.hotspot-btn') || e.target.closest('#detail-card') || e.target.closest('#help-btn')) return;
+      if (!markerVisible || isGuideOpen || isCreditOpen || e.button !== 0) return;
+      if (isUiControl(e.target)) return;
       isDragging = true;
       hasUserInteracted = true;
       lastX = e.clientX;
@@ -764,7 +955,7 @@
     }, true);
 
     document.addEventListener('mousemove', (e) => {
-      if (!isDragging || !markerVisible || isGuideOpen) return;
+      if (!isDragging || !markerVisible || isGuideOpen || isCreditOpen) return;
       const dx = e.clientX - lastX;
       const dy = e.clientY - lastY;
       lastX = e.clientX;
@@ -777,7 +968,7 @@
     }, true);
 
     document.addEventListener('wheel', (e) => {
-      if (!markerVisible || isGuideOpen) return;
+      if (!markerVisible || isGuideOpen || isCreditOpen) return;
       hasUserInteracted = true;
       const delta = e.deltaY > 0 ? -0.1 : 0.1;
       targetZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, targetZoom + delta));
