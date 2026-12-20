@@ -140,15 +140,40 @@
       filter: brightness(0.95);
     }
 
-    /* Cụm nút tiện ích góc trên bên phải */
+    /* Cụm nút tiện ích góc trên bên phải (xếp dọc) */
     .top-actions {
       position: fixed;
       top: 14px;
       right: 14px;
       z-index: 27;
       display: flex;
+      flex-direction: column;
       align-items: center;
       gap: 7px;
+    }
+
+    /* Nút mở lại hướng dẫn nhỏ gọn */
+    #help-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: rgba(20, 15, 11, 0.84);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(251, 191, 36, 0.48);
+      color: #fde68a;
+      font-size: 14px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
+      transition: transform 0.15s ease, border-color 0.15s ease;
+    }
+
+    #help-btn:active {
+      transform: scale(0.94);
     }
 
     /* Nút thông tin nhỏ hơn nút ? */
@@ -174,30 +199,6 @@
     }
 
     #info-btn:active {
-      transform: scale(0.94);
-    }
-
-    /* Nút mở lại hướng dẫn nhỏ gọn */
-    #help-btn {
-      width: 34px;
-      height: 34px;
-      border-radius: 50%;
-      background: rgba(20, 15, 11, 0.84);
-      backdrop-filter: blur(10px);
-      -webkit-backdrop-filter: blur(10px);
-      border: 1px solid rgba(251, 191, 36, 0.48);
-      color: #fde68a;
-      font-size: 14px;
-      font-weight: 700;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
-      transition: transform 0.15s ease, border-color 0.15s ease;
-    }
-
-    #help-btn:active {
       transform: scale(0.94);
     }
 
@@ -312,7 +313,7 @@
         inset 0 1px 0 rgba(254, 243, 199, 0.25);
       pointer-events: none;
       white-space: nowrap;
-      max-width: calc(100vw - 144px);
+      max-width: calc(100vw - 108px);
     }
 
     #instrument-banner .title-text {
@@ -560,8 +561,8 @@
   </div>
 
   <div class="top-actions">
-    <button id="info-btn" type="button" aria-label="Thông tin bản quyền">i</button>
     <button id="help-btn" type="button" aria-label="Xem hướng dẫn">?</button>
+    <button id="info-btn" type="button" aria-label="Thông tin bản quyền">i</button>
   </div>
 
   <div id="instrument-banner" aria-label="Nhạc cụ: Trống đồng">
