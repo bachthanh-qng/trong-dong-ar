@@ -120,6 +120,30 @@
       cursor: pointer;
     }
 
+    /* Nút i nhỏ đặt cố định ở dưới góc phải */
+    #info-btn {
+      position: fixed;
+      right: 14px;
+      bottom: 18px;
+      z-index: 27;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: rgba(24, 18, 14, 0.84);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(214, 188, 155, 0.42);
+      color: #e6ccb2;
+      font-size: 12.5px;
+      font-weight: 700;
+      font-style: italic;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
+    }
+
     #help-btn {
       position: fixed;
       top: 14px;
@@ -138,6 +162,7 @@
       align-items: center;
       justify-content: center;
       cursor: pointer;
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
     }
 
     #instrument-banner {
@@ -227,13 +252,11 @@
       font-size: 12.5px;
       font-weight: 600;
       cursor: pointer;
-      transition: transform 0.16s ease, border-color 0.16s ease, background 0.16s ease;
     }
 
     #sound-toast.playing {
       border-color: #e6ccb2;
       background: linear-gradient(145deg, rgba(124, 74, 45, 0.96), rgba(74, 43, 24, 0.98));
-      transform: scale(1.04);
     }
 
     #scan-reticle {
@@ -378,6 +401,7 @@
   </div>
 
   <button id="help-btn" type="button" aria-label="Xem hướng dẫn">?</button>
+  <button id="info-btn" type="button" aria-label="Thông tin bản quyền mô hình">i</button>
 
   <div id="instrument-banner" aria-label="Nhạc cụ: Trống đồng">
     <span class="ornament" aria-hidden="true"></span>
@@ -431,7 +455,7 @@
         <a-entity id="spin-rig" rotation="0 0 0" scale="1 1 1">
           <a-gltf-model
             id="drum-3d"
-            src="./trong%20dong.glb"
+            src="https://huggingface.co/linhtrongdong26/trongdong/resolve/main/trong_ong_ong_son__dong_son_bronze_drum.glb"
             position="0 0 0"
             rotation="0 0 0"
             scale="0.014 0.014 0.014"></a-gltf-model>
@@ -454,6 +478,11 @@
         title: 'Chân trống',
         desc: 'Phần đế loe nhẹ giúp trống đứng vững và tạo độ cộng hưởng âm thanh.'
       }
+    };
+
+    const MODEL_CREDIT = {
+      title: 'Trống Đồng',
+      desc: 'Người thực hiện: Aaannn - Giấy phép bản quyền: CC BY 4.0'
     };
 
     const HOTSPOT_ANCHOR_RATIOS = {
@@ -571,6 +600,7 @@
     const guideOverlay = document.querySelector('#guide-overlay');
     const guideStartBtn = document.querySelector('#guide-start-btn');
     const helpBtn = document.querySelector('#help-btn');
+    const infoBtn = document.querySelector('#info-btn');
     let isGuideOpen = true;
 
     guideStartBtn.addEventListener('click', (e) => {
@@ -585,6 +615,14 @@
       isGuideOpen = true;
     });
 
+    infoBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      document.querySelectorAll('.hotspot-btn').forEach((b) => b.classList.remove('active'));
+      detailTitle.textContent = MODEL_CREDIT.title;
+      detailDesc.textContent = MODEL_CREDIT.desc;
+      detailCard.style.display = 'block';
+    });
+
     const slots = [1, 2, 3].map((slot) => ({
       slot,
       btnEl: document.querySelector(`#hs-btn-${slot}`)
@@ -592,6 +630,8 @@
 
     let markerVisible = false;
     let modelLoaded = false;
+    let modelError = false;
+    const loadStartTime = performance.now();
 
     const modelLocalBox = new THREE.Box3();
     const modelLocalCenter = new THREE.Vector3();
@@ -668,9 +708,16 @@
         scanReticle.classList.remove('hidden');
       } else {
         scanReticle.classList.add('hidden');
-        statusBadge.textContent = modelLoaded
-          ? 'Chạm trống nghe nhạc • Kéo xoay 360° • Zoom'
-          : 'Đã nhận nền — đang tải 3D...';
+        if (modelError) {
+          statusBadge.textContent = 'Lỗi tải 3D — kiểm tra đường dẫn .glb';
+        } else if (!modelLoaded) {
+          const sec = Math.floor((performance.now() - loadStartTime) / 1000);
+          statusBadge.textContent = sec >= 15
+            ? `Tải 3D lâu (${sec}s) — kiểm tra file/mạng`
+            : 'Đã nhận nền — đang tải 3D...';
+        } else {
+          statusBadge.textContent = 'Chạm trống nghe nhạc • Kéo xoay 360° • Zoom';
+        }
       }
     }
 
@@ -693,14 +740,22 @@
 
     modelEl.addEventListener('model-loaded', (e) => {
       modelLoaded = true;
+      modelError = false;
       const root = e.detail && e.detail.model ? e.detail.model : modelEl.getObject3D('mesh');
       computeModelLocalBox(root);
       refreshStatus();
     });
 
     modelEl.addEventListener('model-error', () => {
-      statusBadge.textContent = 'Lỗi tải mô hình trống đồng';
+      modelError = true;
+      refreshStatus();
     });
+
+    setInterval(() => {
+      if (markerVisible && !modelLoaded && !modelError) {
+        refreshStatus();
+      }
+    }, 1000);
 
     targetEl.addEventListener('targetFound', () => {
       resetPoseAndEmerge();
@@ -739,6 +794,7 @@
         target.closest('.hotspot-btn') ||
         target.closest('#detail-card') ||
         target.closest('#help-btn') ||
+        target.closest('#info-btn') ||
         target.closest('#sound-toast')
       );
     }
