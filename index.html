@@ -458,7 +458,7 @@
             src="https://huggingface.co/linhtrongdong26/trongdong/resolve/main/trong_ong_ong_son__dong_son_bronze_drum.glb"
             position="0 0 0"
             rotation="0 0 0"
-            scale="0.014 0.014 0.014"></a-gltf-model>
+            scale="1 1 1"></a-gltf-model>
         </a-entity>
       </a-entity>
     </a-entity>
@@ -702,6 +702,29 @@
       }
     }
 
+    function normalizeModelScaleAndCenter(meshRoot) {
+      if (!meshRoot) return;
+      const obj3d = modelEl.object3D;
+      obj3d.scale.set(1, 1, 1);
+      obj3d.position.set(0, 0, 0);
+      computeModelLocalBox(meshRoot);
+
+      if (hasModelBox) {
+        const maxDim = Math.max(modelLocalSize.x, modelLocalSize.y, modelLocalSize.z);
+        if (maxDim > 0) {
+          const targetSize = 0.7;
+          const s = targetSize / maxDim;
+          obj3d.scale.set(s, s, s);
+          obj3d.position.set(
+            -modelLocalCenter.x * s,
+            -modelLocalCenter.y * s,
+            -modelLocalCenter.z * s
+          );
+          computeModelLocalBox(meshRoot);
+        }
+      }
+    }
+
     function refreshStatus() {
       if (!markerVisible) {
         statusBadge.textContent = 'Đang tìm ảnh mốc...';
@@ -742,7 +765,7 @@
       modelLoaded = true;
       modelError = false;
       const root = e.detail && e.detail.model ? e.detail.model : modelEl.getObject3D('mesh');
-      computeModelLocalBox(root);
+      normalizeModelScaleAndCenter(root);
       refreshStatus();
     });
 
@@ -964,7 +987,7 @@
       const cam = sceneEl && sceneEl.camera;
       const meshRoot = modelEl && modelEl.getObject3D('mesh');
       if (markerVisible && cam && meshRoot) {
-        if (!hasModelBox) computeModelLocalBox(meshRoot);
+        if (!hasModelBox) normalizeModelScaleAndCenter(meshRoot);
         meshRoot.updateMatrixWorld(true);
         const w = window.innerWidth;
         const h = window.innerHeight;
