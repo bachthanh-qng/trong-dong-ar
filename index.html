@@ -317,6 +317,7 @@
       justify-content: center;
       pointer-events: auto;
       cursor: pointer;
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.42);
       will-change: transform;
     }
 
@@ -423,9 +424,9 @@
   </div>
 
   <div id="hotspot-layer">
-    <button id="hs-btn-1" class="hotspot-btn" data-slot="1">1</button>
-    <button id="hs-btn-2" class="hotspot-btn" data-slot="2">2</button>
-    <button id="hs-btn-3" class="hotspot-btn" data-slot="3">3</button>
+    <button id="hs-btn-1" class="hotspot-btn" data-slot="1" aria-label="Mặt trống">1</button>
+    <button id="hs-btn-2" class="hotspot-btn" data-slot="2" aria-label="Tang trống">2</button>
+    <button id="hs-btn-3" class="hotspot-btn" data-slot="3" aria-label="Chân trống">3</button>
   </div>
 
   <div id="detail-card">
@@ -441,7 +442,6 @@
     vr-mode-ui="enabled: false"
     device-orientation-permission-ui="enabled: false">
 
-    <!-- Tông đồng cổ trầm, ngả vàng nhẹ, không bệt trắng -->
     <a-light type="ambient" intensity="0.52" color="#efe0c4"></a-light>
     <a-light type="directional" position="1.5 2.4 2.0" intensity="1.22" color="#f3dfba"></a-light>
     <a-light type="directional" position="-1.5 -1.1 1.4" intensity="0.45" color="#b59463"></a-light>
@@ -483,7 +483,7 @@
       desc: 'Người thực hiện: Aaannn - Giấy phép bản quyền: CC BY 4.0'
     };
 
-    // Neo sát vào vùng mặt trống / tang trống / chân trống theo bounding box chuẩn hóa
+    // Neo theo tỉ lệ bounding box chuẩn hóa của từng phần trống
     const HOTSPOT_ANCHOR_RATIOS = {
       1: { rx: 0.0, ry: 0.24, rz: 0.12 },
       2: { rx: 0.24, ry: 0.0, rz: 0.18 },
@@ -502,7 +502,6 @@
     const detailDesc = document.querySelector('#detail-desc');
     const detailClose = document.querySelector('#detail-close');
 
-    // Environment map tông đồng vàng cổ trầm
     let bronzeEnvMap = null;
     function ensureAntiqueEnvMap() {
       if (bronzeEnvMap || !sceneEl || !sceneEl.renderer) return bronzeEnvMap;
@@ -567,19 +566,14 @@
         if (node.isMesh && node.material) {
           const mats = Array.isArray(node.material) ? node.material : [node.material];
           mats.forEach((mat) => {
-            if (env && 'envMap' in mat) {
-              mat.envMap = env;
-            }
-            if ('envMapIntensity' in mat) {
-              mat.envMapIntensity = 0.92;
-            }
+            if (env && 'envMap' in mat) mat.envMap = env;
+            if ('envMapIntensity' in mat) mat.envMapIntensity = 0.92;
             mat.needsUpdate = true;
           });
         }
       });
     }
 
-    // Âm thanh trống đồng (dong.mp3) - không hiển thị tên file trên UI
     const AUDIO_CANDIDATES = ['./dong.mp3', 'dong.mp3', './assets/dong.mp3'];
     let audioIndex = 0;
     const dongAudio = new Audio(AUDIO_CANDIDATES[0]);
@@ -720,6 +714,11 @@
     const localDesiredPos = new THREE.Vector3();
     let hasSmoothedPose = false;
     const anchorWorldPos = new THREE.Vector3();
+    const smoothedScreenPos = {
+      1: { x: 0, y: 0, init: false },
+      2: { x: 0, y: 0, init: false },
+      3: { x: 0, y: 0, init: false }
+    };
 
     function easeOutBack(t) {
       const c1 = 1.45;
@@ -803,6 +802,7 @@
       currentQuat.copy(initialQuat);
       targetZoom = 1.0;
       currentZoom = 1.0;
+      [1, 2, 3].forEach((s) => { smoothedScreenPos[s].init = false; });
       emergeRig.setAttribute('visible', 'false');
       emergeRig.object3D.position.set(0, 0, 0.01);
       emergeRig.object3D.quaternion.identity();
@@ -1044,9 +1044,10 @@
       const meshRoot = modelEl && modelEl.getObject3D('mesh');
       if (markerVisible && cam && meshRoot && modelLoaded && !isEmerging) {
         if (!hasModelBox) normalizeModelScaleAndCenter(meshRoot);
-        spinRig.object3D.updateMatrixWorld(true);
+        meshRoot.updateMatrixWorld(true);
         const w = window.innerWidth;
         const h = window.innerHeight;
+        const lerpAlpha = 1 - Math.exp(-18 * dt);
 
         slots.forEach(({ slot, btnEl }) => {
           const ratio = HOTSPOT_ANCHOR_RATIOS[slot];
@@ -1060,21 +1061,33 @@
           } else {
             anchorWorldPos.set(0, 0, 0);
           }
-          anchorWorldPos.applyMatrix4(modelEl.object3D.matrixWorld);
+          anchorWorldPos.applyMatrix4(meshRoot.matrixWorld);
           anchorWorldPos.project(cam);
 
           const inFront = anchorWorldPos.z > -1 && anchorWorldPos.z < 1;
-          const x = (anchorWorldPos.x * 0.5 + 0.5) * w;
-          const y = (-anchorWorldPos.y * 0.5 + 0.5) * h;
-          if (inFront && x >= 18 && x <= w - 18 && y >= 54 && y <= h - 48) {
+          const rawX = (anchorWorldPos.x * 0.5 + 0.5) * w;
+          const rawY = (-anchorWorldPos.y * 0.5 + 0.5) * h;
+
+          if (inFront && rawX >= 18 && rawX <= w - 18 && rawY >= 54 && rawY <= h - 48) {
+            const state = smoothedScreenPos[slot];
+            if (!state.init) {
+              state.x = rawX;
+              state.y = rawY;
+              state.init = true;
+            } else {
+              state.x += (rawX - state.x) * lerpAlpha;
+              state.y += (rawY - state.y) * lerpAlpha;
+            }
             const activeScale = btnEl.classList.contains('active') ? 1.16 : 1;
             btnEl.style.display = 'flex';
-            btnEl.style.transform = `translate3d(${(x - 18).toFixed(1)}px, ${(y - 18).toFixed(1)}px, 0) scale(${activeScale})`;
+            btnEl.style.transform = `translate3d(${(state.x - 18).toFixed(1)}px, ${(state.y - 18).toFixed(1)}px, 0) scale(${activeScale})`;
           } else {
+            smoothedScreenPos[slot].init = false;
             btnEl.style.display = 'none';
           }
         });
       } else {
+        [1, 2, 3].forEach((s) => { smoothedScreenPos[s].init = false; });
         slots.forEach(({ btnEl }) => { btnEl.style.display = 'none'; });
       }
 
