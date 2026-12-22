@@ -442,7 +442,7 @@
     vr-mode-ui="enabled: false"
     device-orientation-permission-ui="enabled: false">
 
-    <!-- Ánh sáng đều quanh trục ngang, giữ màu đồng cổ tự nhiên -->
+    <!-- Ánh sáng đều 360°, tránh trên sáng - giữa tối -->
     <a-light type="ambient" intensity="0.95" color="#ead7b3"></a-light>
     <a-light type="hemisphere" intensity="0.85" color="#f3e2c2" ground-color="#6b4d2b"></a-light>
     <a-light type="directional" position="0.5 1.3 3.4" intensity="1.05" color="#f6e7ca"></a-light>
@@ -500,7 +500,14 @@
       }
     };
 
-    // Neo theo đúng tỉ lệ mô hình (tương đối so với tâm gốc, không nhân lặp offset)
+    // Tỉ lệ chuẩn hóa [0..1] theo 3 chiều của rawBox
+    const HOTSPOT_BOX_RATIOS = {
+      1: { rx: 0, ry: 0, rz: 0 },
+      2: { rx: 0, ry: 0, rz: 0 },
+      3: { rx: 0, ry: 0, rz: 0 }
+    };
+    let hasHotspotRatios = false;
+
     const hotspotModelAnchors = {
       1: new THREE.Vector3(),
       2: new THREE.Vector3(),
@@ -520,7 +527,7 @@
     const detailDesc = document.querySelector('#detail-desc');
     const detailClose = document.querySelector('#detail-close');
 
-    // Môi trường hộp sáng đều 6 mặt để không bị trên sáng - giữa tối
+    // Hộp sáng 6 mặt đều để không bị trên sáng - giữa tối
     let bronzeEnvMap = null;
     function ensureWarmBronzeEnvMap() {
       if (bronzeEnvMap || !sceneEl || !sceneEl.renderer) return bronzeEnvMap;
@@ -724,8 +731,9 @@
 
     let emergeProgress = 0;
     let isEmerging = false;
-    const BASE_EMERGE_SCALE = 1.35;
-    const TARGET_Z = 0.16;
+    // Tỉ lệ cân màn hình
+    const BASE_EMERGE_SCALE = 1.0;
+    const TARGET_Z = 0.1;
 
     const initialQuat = new THREE.Quaternion();
     let isDragging = false;
@@ -801,26 +809,24 @@
       computeModelLocalBox(meshRoot);
 
       if (hasModelBox) {
-        const rawCenter = modelLocalCenter.clone();
+        const rawMin = modelLocalBox.min.clone();
         const rawSize = modelLocalSize.clone();
+        const rawCenter = modelLocalCenter.clone();
         const maxDim = Math.max(rawSize.x, rawSize.y, rawSize.z);
 
-        if (maxDim > 0) {
-          const targetSize = 1.15;
-          const s = targetSize / maxDim;
-          const surfacePush = maxDim * 0.03;
-
-          // Giữ đúng tỉ lệ tương đối so với tâm mô hình (để spinRig/emergeRig scale/zoom khớp 100%)
+        if (!hasHotspotRatios && rawSize.x > 0 && rawSize.y > 0 && rawSize.z > 0) {
           [1, 2, 3].forEach((slot) => {
-            const hs = RAW_HOTSPOTS[slot];
-            hotspotModelAnchors[slot].set(
-              (hs.pos.x - rawCenter.x + hs.normal.x * surfacePush) * s,
-              (hs.pos.y - rawCenter.y + hs.normal.y * surfacePush) * s,
-              (hs.pos.z - rawCenter.z + hs.normal.z * surfacePush) * s
-            );
+            const p = RAW_HOTSPOTS[slot].pos;
+            HOTSPOT_BOX_RATIOS[slot].rx = (p.x - rawMin.x) / rawSize.x;
+            HOTSPOT_BOX_RATIOS[slot].ry = (p.y - rawMin.y) / rawSize.y;
+            HOTSPOT_BOX_RATIOS[slot].rz = (p.z - rawMin.z) / rawSize.z;
           });
-          hasHotspotAnchors = true;
+          hasHotspotRatios = true;
+        }
 
+        if (maxDim > 0) {
+          const targetSize = 0.72;
+          const s = targetSize / maxDim;
           obj3d.scale.set(s, s, s);
           obj3d.position.set(
             -rawCenter.x * s,
@@ -828,6 +834,19 @@
             -rawCenter.z * s
           );
           computeModelLocalBox(meshRoot);
+
+          const normMin = modelLocalBox.min;
+          const normSize = modelLocalSize;
+          [1, 2, 3].forEach((slot) => {
+            const r = HOTSPOT_BOX_RATIOS[slot];
+            const n = RAW_HOTSPOTS[slot].normal;
+            hotspotModelAnchors[slot].set(
+              normMin.x + r.rx * normSize.x + n.x * 0.02,
+              normMin.y + r.ry * normSize.y + n.y * 0.02,
+              normMin.z + r.rz * normSize.z + n.z * 0.02
+            );
+          });
+          hasHotspotAnchors = true;
         }
       }
       applyWarmBronzeReflection(meshRoot);
@@ -1110,7 +1129,7 @@
       const meshRoot = modelEl && modelEl.getObject3D('mesh');
       if (markerVisible && cam && meshRoot && modelLoaded && !isEmerging) {
         if (!hasHotspotAnchors) normalizeModelScaleAndCenter(meshRoot);
-        spinRig.object3D.updateMatrixWorld(true);
+        meshRoot.updateMatrixWorld(true);
         const w = window.innerWidth;
         const h = window.innerHeight;
         const lerpAlpha = 1 - Math.exp(-18 * dt);
@@ -1121,8 +1140,7 @@
           } else {
             anchorWorldPos.set(0, 0, 0);
           }
-          // Chiếu theo spinRig để giữ đúng tỉ lệ scale/zoom của trống
-          anchorWorldPos.applyMatrix4(spinRig.object3D.matrixWorld);
+          anchorWorldPos.applyMatrix4(meshRoot.matrixWorld);
           anchorWorldPos.project(cam);
 
           const inFront = anchorWorldPos.z > -1 && anchorWorldPos.z < 1;
