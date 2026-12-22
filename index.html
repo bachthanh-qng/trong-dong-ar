@@ -438,14 +438,14 @@
   <a-scene
     mindar-image="imageTargetSrc: ./targets.mind; autoStart: true; uiScanning: no; uiLoading: no; uiError: yes; filterMinCF: 0.0001; filterBeta: 0.001; missTolerance: 15; warmupTolerance: 6;"
     color-space="sRGB"
-    renderer="colorManagement: true; toneMapping: ACESFilmic; toneMappingExposure: 1.12"
+    renderer="colorManagement: true; toneMapping: ACESFilmic; toneMappingExposure: 1.02"
     vr-mode-ui="enabled: false"
     device-orientation-permission-ui="enabled: false">
 
-    <!-- Sáng & ấm hơn bản cổ tối nhưng vẫn giữ tông vàng đồng, không trắng camera -->
-    <a-light type="ambient" intensity="0.88" color="#f7ead0"></a-light>
-    <a-light type="directional" position="1.7 2.6 2.3" intensity="1.68" color="#fae8c6"></a-light>
-    <a-light type="directional" position="-1.5 -1.0 1.6" intensity="0.72" color="#d9bc86"></a-light>
+    <!-- Ánh sáng đều quanh trục ngang, giữ màu đồng cổ tự nhiên -->
+    <a-light type="ambient" intensity="0.95" color="#ead7b3"></a-light>
+    <a-light type="hemisphere" intensity="0.85" color="#f3e2c2" ground-color="#6b4d2b"></a-light>
+    <a-light type="directional" position="0.5 1.3 3.4" intensity="1.05" color="#f6e7ca"></a-light>
 
     <a-camera position="0 0 0" look-controls="enabled: false"></a-camera>
 
@@ -484,12 +484,19 @@
       desc: 'Người thực hiện: Aaannn - Giấy phép bản quyền: CC BY 4.0'
     };
 
-    // 1: mặt trống, 2: phần phình (tang trống), 3: chân trống
-    const HOTSPOT_ANCHOR_RATIOS = {
-      1: { rx: 0.0, ry: 0.28, rz: 0.12 },
-      2: { rx: 0.34, ry: 0.14, rz: 0.22 },
-      3: { rx: 0.0, ry: -0.28, rz: 0.12 }
+    // Tọa độ gốc lấy từ <model-viewer>
+    const RAW_HOTSPOT_POSITIONS = {
+      1: new THREE.Vector3(-0.000060006272920937255, 1.4412967082721178, -0.017611418447732008),
+      2: new THREE.Vector3(0.027655593981809078, 1.2181566188876045, 0.833511033559444),
+      3: new THREE.Vector3(-0.6475213942980501, 0.4834228896162831, 0.05643621753667338)
     };
+
+    const hotspotLocalAnchors = {
+      1: new THREE.Vector3(),
+      2: new THREE.Vector3(),
+      3: new THREE.Vector3()
+    };
+    let hasHotspotAnchors = false;
 
     const sceneEl = document.querySelector('a-scene');
     const targetEl = document.querySelector('#marker-target');
@@ -503,59 +510,44 @@
     const detailDesc = document.querySelector('#detail-desc');
     const detailClose = document.querySelector('#detail-close');
 
+    // Môi trường hộp sáng đều 6 mặt để không bị trên sáng - giữa tối
     let bronzeEnvMap = null;
     function ensureWarmBronzeEnvMap() {
       if (bronzeEnvMap || !sceneEl || !sceneEl.renderer) return bronzeEnvMap;
       const renderer = sceneEl.renderer;
       const pmrem = new THREE.PMREMGenerator(renderer);
       const envScene = new THREE.Scene();
+      envScene.background = new THREE.Color('#8c6b3f');
 
-      const domeGeo = new THREE.SphereGeometry(10, 24, 16);
-      const domeMat = new THREE.ShaderMaterial({
-        side: THREE.BackSide,
-        depthWrite: false,
-        uniforms: {
-          topColor: { value: new THREE.Color('#e8d09e') },
-          midColor: { value: new THREE.Color('#9c7640') },
-          botColor: { value: new THREE.Color('#3b2716') }
-        },
-        vertexShader: `
-          varying vec3 vWorldPos;
-          void main() {
-            vec4 wp = modelMatrix * vec4(position, 1.0);
-            vWorldPos = wp.xyz;
-            gl_Position = projectionMatrix * viewMatrix * wp;
-          }
-        `,
-        fragmentShader: `
-          uniform vec3 topColor;
-          uniform vec3 midColor;
-          uniform vec3 botColor;
-          varying vec3 vWorldPos;
-          void main() {
-            float h = normalize(vWorldPos).y;
-            vec3 col = h >= 0.0
-              ? mix(midColor, topColor, pow(h, 0.78))
-              : mix(midColor, botColor, pow(-h, 0.78));
-            gl_FragColor = vec4(col, 1.0);
-          }
-        `
+      const panelGeo = new THREE.PlaneGeometry(14, 9);
+      const panels = [
+        { pos: [0, 8, 0], rot: [Math.PI / 2, 0, 0], color: '#d8be8e' },
+        { pos: [0, -8, 0], rot: [-Math.PI / 2, 0, 0], color: '#5b4124' },
+        { pos: [0, 0, 9], rot: [0, Math.PI, 0], color: '#cbb07d' },
+        { pos: [0, 0, -9], rot: [0, 0, 0], color: '#a88958' },
+        { pos: [9, 0, 0], rot: [0, -Math.PI / 2, 0], color: '#bfa16e' },
+        { pos: [-9, 0, 0], rot: [0, Math.PI / 2, 0], color: '#b59663' }
+      ];
+
+      panels.forEach((p) => {
+        const mat = new THREE.MeshBasicMaterial({
+          color: new THREE.Color(p.color),
+          side: THREE.DoubleSide
+        });
+        const mesh = new THREE.Mesh(panelGeo, mat);
+        mesh.position.set(...p.pos);
+        mesh.rotation.set(...p.rot);
+        envScene.add(mesh);
       });
-      envScene.add(new THREE.Mesh(domeGeo, domeMat));
 
-      const keyLight = new THREE.Mesh(
-        new THREE.SphereGeometry(1.1, 10, 10),
-        new THREE.MeshBasicMaterial({ color: new THREE.Color(1.9, 1.65, 1.1) })
-      );
-      keyLight.position.set(5, 6, 5);
-      envScene.add(keyLight);
-
-      const rt = pmrem.fromScene(envScene, 0.05);
+      const rt = pmrem.fromScene(envScene, 0.08);
       bronzeEnvMap = rt.texture;
       sceneEl.object3D.environment = bronzeEnvMap;
 
-      domeGeo.dispose();
-      domeMat.dispose();
+      panelGeo.dispose();
+      envScene.traverse((obj) => {
+        if (obj.isMesh && obj.material) obj.material.dispose();
+      });
       pmrem.dispose();
       return bronzeEnvMap;
     }
@@ -568,7 +560,7 @@
           const mats = Array.isArray(node.material) ? node.material : [node.material];
           mats.forEach((mat) => {
             if (env && 'envMap' in mat) mat.envMap = env;
-            if ('envMapIntensity' in mat) mat.envMapIntensity = 1.25;
+            if ('envMapIntensity' in mat) mat.envMapIntensity = 0.72;
             mat.needsUpdate = true;
           });
         }
@@ -643,22 +635,40 @@
       playDongSound();
     });
 
-    // Raycast chỉ kiểm tra chạm trúng mô hình trống đồng (không phát khi chạm nền)
+    // Raycast chỉ lên các mesh hợp lệ của trống đồng
     const raycaster = new THREE.Raycaster();
     const pointerNdc = new THREE.Vector2();
+    const drumMeshes = [];
+
+    function rebuildDrumMeshList() {
+      drumMeshes.length = 0;
+      const meshRoot = modelEl && modelEl.getObject3D('mesh');
+      if (!meshRoot) return;
+      meshRoot.traverse((node) => {
+        if (node.isMesh && node.visible && node.geometry) {
+          drumMeshes.push(node);
+        }
+      });
+    }
 
     function isHitDrumModel(clientX, clientY) {
       const cam = sceneEl && sceneEl.camera;
-      const meshRoot = modelEl && modelEl.getObject3D('mesh');
-      if (!markerVisible || !modelLoaded || !cam || !meshRoot) return false;
+      if (!markerVisible || !modelLoaded || !cam || isEmerging) return false;
+      if (drumMeshes.length === 0) rebuildDrumMeshList();
+      if (drumMeshes.length === 0) return false;
 
-      meshRoot.updateMatrixWorld(true);
-      pointerNdc.x = (clientX / window.innerWidth) * 2 - 1;
-      pointerNdc.y = -(clientY / window.innerHeight) * 2 + 1;
+      const rect = sceneEl.getBoundingClientRect();
+      if (!rect.width || !rect.height) return false;
+
+      pointerNdc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+      pointerNdc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+
+      cam.updateMatrixWorld(true);
+      modelEl.object3D.updateMatrixWorld(true);
+
       raycaster.setFromCamera(pointerNdc, cam);
-
-      const hits = raycaster.intersectObject(meshRoot, true);
-      return hits.length > 0;
+      const hits = raycaster.intersectObjects(drumMeshes, false);
+      return hits.some((h) => h.object && h.object.visible);
     }
 
     const guideOverlay = document.querySelector('#guide-overlay');
@@ -712,7 +722,11 @@
     let hasUserInteracted = false;
     let lastX = 0;
     let lastY = 0;
-    let gestureMoved = 0;
+    let pointerDownId = null;
+    let pointerStartX = 0;
+    let pointerStartY = 0;
+    let pointerMoved = 0;
+    let blockNextMouse = false;
     const targetQuat = new THREE.Quaternion();
     const currentQuat = new THREE.Quaternion();
     const rotAxisY = new THREE.Vector3(0, 1, 0);
@@ -777,20 +791,34 @@
       computeModelLocalBox(meshRoot);
 
       if (hasModelBox) {
-        const maxDim = Math.max(modelLocalSize.x, modelLocalSize.y, modelLocalSize.z);
+        const rawCenter = modelLocalCenter.clone();
+        const rawSize = modelLocalSize.clone();
+        const maxDim = Math.max(rawSize.x, rawSize.y, rawSize.z);
+
         if (maxDim > 0) {
           const targetSize = 1.15;
           const s = targetSize / maxDim;
+          const offsetX = -rawCenter.x * s;
+          const offsetY = -rawCenter.y * s;
+          const offsetZ = -rawCenter.z * s;
+
+          [1, 2, 3].forEach((slot) => {
+            const raw = RAW_HOTSPOT_POSITIONS[slot];
+            hotspotLocalAnchors[slot].set(
+              raw.x * s + offsetX,
+              raw.y * s + offsetY,
+              raw.z * s + offsetZ
+            );
+          });
+          hasHotspotAnchors = true;
+
           obj3d.scale.set(s, s, s);
-          obj3d.position.set(
-            -modelLocalCenter.x * s,
-            -modelLocalCenter.y * s,
-            -modelLocalCenter.z * s
-          );
+          obj3d.position.set(offsetX, offsetY, offsetZ);
           computeModelLocalBox(meshRoot);
         }
       }
       applyWarmBronzeReflection(meshRoot);
+      rebuildDrumMeshList();
     }
 
     function refreshStatus() {
@@ -903,23 +931,32 @@
       );
     }
 
-    function onTouchStart(e) {
+    function handleTapRelease(clientX, clientY, target) {
+      if (!markerVisible || isGuideOpen || isUiControl(target)) return;
+      if (pointerMoved <= 12 && !isPinching && isHitDrumModel(clientX, clientY)) {
+        playDongSound();
+      }
+    }
+
+    document.addEventListener('touchstart', (e) => {
+      blockNextMouse = true;
       if (!markerVisible || isGuideOpen || isUiControl(e.target)) return;
       if (e.touches.length === 2) {
         isPinching = true;
         isDragging = false;
-        gestureMoved = 999;
+        pointerMoved = 999;
         hasUserInteracted = true;
         initialPinchDist = getTouchDistance(e.touches);
       } else if (e.touches.length === 1 && !isPinching) {
         isDragging = true;
-        lastX = e.touches[0].clientX;
-        lastY = e.touches[0].clientY;
-        gestureMoved = 0;
+        pointerDownId = e.touches[0].identifier;
+        pointerStartX = lastX = e.touches[0].clientX;
+        pointerStartY = lastY = e.touches[0].clientY;
+        pointerMoved = 0;
       }
-    }
+    }, { passive: true, capture: true });
 
-    function onTouchMove(e) {
+    document.addEventListener('touchmove', (e) => {
       if (!markerVisible || isGuideOpen) return;
       if (isPinching && e.touches.length === 2) {
         const dist = getTouchDistance(e.touches);
@@ -928,64 +965,56 @@
           initialPinchDist = dist;
         }
       } else if (isDragging && e.touches.length === 1) {
-        const x = e.touches[0].clientX;
-        const y = e.touches[0].clientY;
-        const dx = x - lastX;
-        const dy = y - lastY;
-        gestureMoved += Math.hypot(dx, dy);
-        if (gestureMoved > 10) hasUserInteracted = true;
-        lastX = x;
-        lastY = y;
+        const t = e.touches[0];
+        const dx = t.clientX - lastX;
+        const dy = t.clientY - lastY;
+        pointerMoved += Math.hypot(t.clientX - pointerStartX, t.clientY - pointerStartY);
+        if (Math.hypot(dx, dy) > 4 || pointerMoved > 12) hasUserInteracted = true;
+        lastX = t.clientX;
+        lastY = t.clientY;
         applyDragQuaternion(dx, dy);
       }
-    }
+    }, { passive: true, capture: true });
 
-    function onTouchEnd(e) {
+    document.addEventListener('touchend', (e) => {
       if (e.touches.length < 2) isPinching = false;
       if (e.touches.length === 0) {
-        if (isDragging && gestureMoved <= 24 && !isGuideOpen && !isUiControl(e.target)) {
-          const t = e.changedTouches && e.changedTouches[0];
-          if (t && isHitDrumModel(t.clientX, t.clientY)) {
-            playDongSound();
-          }
+        const t = e.changedTouches && e.changedTouches[0];
+        if (isDragging && t && t.identifier === pointerDownId) {
+          handleTapRelease(t.clientX, t.clientY, e.target);
         }
         isDragging = false;
-      } else if (e.touches.length === 1 && !isGuideOpen) {
-        isDragging = true;
-        lastX = e.touches[0].clientX;
-        lastY = e.touches[0].clientY;
-        gestureMoved = 0;
+        pointerDownId = null;
       }
-    }
-
-    document.addEventListener('touchstart', onTouchStart, { passive: true, capture: true });
-    document.addEventListener('touchmove', onTouchMove, { passive: true, capture: true });
-    document.addEventListener('touchend', onTouchEnd, { passive: true, capture: true });
+    }, { passive: true, capture: true });
 
     document.addEventListener('mousedown', (e) => {
+      if (blockNextMouse) return;
       if (!markerVisible || isGuideOpen || e.button !== 0 || isUiControl(e.target)) return;
       isDragging = true;
-      lastX = e.clientX;
-      lastY = e.clientY;
-      gestureMoved = 0;
+      pointerStartX = lastX = e.clientX;
+      pointerStartY = lastY = e.clientY;
+      pointerMoved = 0;
     }, true);
 
     document.addEventListener('mousemove', (e) => {
-      if (!isDragging || !markerVisible || isGuideOpen) return;
+      if (blockNextMouse || !isDragging || !markerVisible || isGuideOpen) return;
       const dx = e.clientX - lastX;
       const dy = e.clientY - lastY;
-      gestureMoved += Math.hypot(dx, dy);
-      if (gestureMoved > 10) hasUserInteracted = true;
+      pointerMoved += Math.hypot(e.clientX - pointerStartX, e.clientY - pointerStartY);
+      if (Math.hypot(dx, dy) > 4 || pointerMoved > 12) hasUserInteracted = true;
       lastX = e.clientX;
       lastY = e.clientY;
       applyDragQuaternion(dx, dy);
     }, true);
 
     document.addEventListener('mouseup', (e) => {
-      if (isDragging && gestureMoved <= 24 && !isGuideOpen && !isUiControl(e.target)) {
-        if (isHitDrumModel(e.clientX, e.clientY)) {
-          playDongSound();
-        }
+      if (blockNextMouse) {
+        blockNextMouse = false;
+        return;
+      }
+      if (isDragging) {
+        handleTapRelease(e.clientX, e.clientY, e.target);
       }
       isDragging = false;
     }, true);
@@ -1067,21 +1096,15 @@
       const cam = sceneEl && sceneEl.camera;
       const meshRoot = modelEl && modelEl.getObject3D('mesh');
       if (markerVisible && cam && meshRoot && modelLoaded && !isEmerging) {
-        if (!hasModelBox) normalizeModelScaleAndCenter(meshRoot);
+        if (!hasHotspotAnchors) normalizeModelScaleAndCenter(meshRoot);
         meshRoot.updateMatrixWorld(true);
         const w = window.innerWidth;
         const h = window.innerHeight;
         const lerpAlpha = 1 - Math.exp(-18 * dt);
 
         slots.forEach(({ slot, btnEl }) => {
-          const ratio = HOTSPOT_ANCHOR_RATIOS[slot];
-          if (!ratio) return;
-          if (hasModelBox) {
-            anchorWorldPos.set(
-              modelLocalCenter.x + ratio.rx * modelLocalSize.x,
-              modelLocalCenter.y + ratio.ry * modelLocalSize.y,
-              modelLocalCenter.z + ratio.rz * modelLocalSize.z
-            );
+          if (hasHotspotAnchors) {
+            anchorWorldPos.copy(hotspotLocalAnchors[slot]);
           } else {
             anchorWorldPos.set(0, 0, 0);
           }
