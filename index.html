@@ -438,13 +438,14 @@
   <a-scene
     mindar-image="imageTargetSrc: ./targets.mind; autoStart: true; uiScanning: no; uiLoading: no; uiError: yes; filterMinCF: 0.0001; filterBeta: 0.001; missTolerance: 15; warmupTolerance: 6;"
     color-space="sRGB"
-    renderer="colorManagement: true; toneMapping: ACESFilmic; toneMappingExposure: 0.96"
+    renderer="colorManagement: true; toneMapping: ACESFilmic; toneMappingExposure: 1.12"
     vr-mode-ui="enabled: false"
     device-orientation-permission-ui="enabled: false">
 
-    <a-light type="ambient" intensity="0.52" color="#efe0c4"></a-light>
-    <a-light type="directional" position="1.5 2.4 2.0" intensity="1.22" color="#f3dfba"></a-light>
-    <a-light type="directional" position="-1.5 -1.1 1.4" intensity="0.45" color="#b59463"></a-light>
+    <!-- Sáng & ấm hơn bản cổ tối nhưng vẫn giữ tông vàng đồng, không trắng camera -->
+    <a-light type="ambient" intensity="0.88" color="#f7ead0"></a-light>
+    <a-light type="directional" position="1.7 2.6 2.3" intensity="1.68" color="#fae8c6"></a-light>
+    <a-light type="directional" position="-1.5 -1.0 1.6" intensity="0.72" color="#d9bc86"></a-light>
 
     <a-camera position="0 0 0" look-controls="enabled: false"></a-camera>
 
@@ -483,11 +484,11 @@
       desc: 'Người thực hiện: Aaannn - Giấy phép bản quyền: CC BY 4.0'
     };
 
-    // Neo theo tỉ lệ bounding box chuẩn hóa của từng phần trống
+    // 1: mặt trống, 2: phần phình (tang trống), 3: chân trống
     const HOTSPOT_ANCHOR_RATIOS = {
-      1: { rx: 0.0, ry: 0.24, rz: 0.12 },
-      2: { rx: 0.24, ry: 0.0, rz: 0.18 },
-      3: { rx: 0.0, ry: -0.26, rz: 0.12 }
+      1: { rx: 0.0, ry: 0.28, rz: 0.12 },
+      2: { rx: 0.34, ry: 0.14, rz: 0.22 },
+      3: { rx: 0.0, ry: -0.28, rz: 0.12 }
     };
 
     const sceneEl = document.querySelector('a-scene');
@@ -503,7 +504,7 @@
     const detailClose = document.querySelector('#detail-close');
 
     let bronzeEnvMap = null;
-    function ensureAntiqueEnvMap() {
+    function ensureWarmBronzeEnvMap() {
       if (bronzeEnvMap || !sceneEl || !sceneEl.renderer) return bronzeEnvMap;
       const renderer = sceneEl.renderer;
       const pmrem = new THREE.PMREMGenerator(renderer);
@@ -514,9 +515,9 @@
         side: THREE.BackSide,
         depthWrite: false,
         uniforms: {
-          topColor: { value: new THREE.Color('#cbb07d') },
-          midColor: { value: new THREE.Color('#6f5129') },
-          botColor: { value: new THREE.Color('#23160d') }
+          topColor: { value: new THREE.Color('#e8d09e') },
+          midColor: { value: new THREE.Color('#9c7640') },
+          botColor: { value: new THREE.Color('#3b2716') }
         },
         vertexShader: `
           varying vec3 vWorldPos;
@@ -534,8 +535,8 @@
           void main() {
             float h = normalize(vWorldPos).y;
             vec3 col = h >= 0.0
-              ? mix(midColor, topColor, pow(h, 0.85))
-              : mix(midColor, botColor, pow(-h, 0.8));
+              ? mix(midColor, topColor, pow(h, 0.78))
+              : mix(midColor, botColor, pow(-h, 0.78));
             gl_FragColor = vec4(col, 1.0);
           }
         `
@@ -543,8 +544,8 @@
       envScene.add(new THREE.Mesh(domeGeo, domeMat));
 
       const keyLight = new THREE.Mesh(
-        new THREE.SphereGeometry(1.0, 10, 10),
-        new THREE.MeshBasicMaterial({ color: new THREE.Color(1.45, 1.25, 0.82) })
+        new THREE.SphereGeometry(1.1, 10, 10),
+        new THREE.MeshBasicMaterial({ color: new THREE.Color(1.9, 1.65, 1.1) })
       );
       keyLight.position.set(5, 6, 5);
       envScene.add(keyLight);
@@ -559,15 +560,15 @@
       return bronzeEnvMap;
     }
 
-    function applyAntiqueBronzeReflection(meshRoot) {
+    function applyWarmBronzeReflection(meshRoot) {
       if (!meshRoot) return;
-      const env = ensureAntiqueEnvMap();
+      const env = ensureWarmBronzeEnvMap();
       meshRoot.traverse((node) => {
         if (node.isMesh && node.material) {
           const mats = Array.isArray(node.material) ? node.material : [node.material];
           mats.forEach((mat) => {
             if (env && 'envMap' in mat) mat.envMap = env;
-            if ('envMapIntensity' in mat) mat.envMapIntensity = 0.92;
+            if ('envMapIntensity' in mat) mat.envMapIntensity = 1.25;
             mat.needsUpdate = true;
           });
         }
@@ -641,6 +642,24 @@
       e.stopPropagation();
       playDongSound();
     });
+
+    // Raycast chỉ kiểm tra chạm trúng mô hình trống đồng (không phát khi chạm nền)
+    const raycaster = new THREE.Raycaster();
+    const pointerNdc = new THREE.Vector2();
+
+    function isHitDrumModel(clientX, clientY) {
+      const cam = sceneEl && sceneEl.camera;
+      const meshRoot = modelEl && modelEl.getObject3D('mesh');
+      if (!markerVisible || !modelLoaded || !cam || !meshRoot) return false;
+
+      meshRoot.updateMatrixWorld(true);
+      pointerNdc.x = (clientX / window.innerWidth) * 2 - 1;
+      pointerNdc.y = -(clientY / window.innerHeight) * 2 + 1;
+      raycaster.setFromCamera(pointerNdc, cam);
+
+      const hits = raycaster.intersectObject(meshRoot, true);
+      return hits.length > 0;
+    }
 
     const guideOverlay = document.querySelector('#guide-overlay');
     const guideStartBtn = document.querySelector('#guide-start-btn');
@@ -771,7 +790,7 @@
           computeModelLocalBox(meshRoot);
         }
       }
-      applyAntiqueBronzeReflection(meshRoot);
+      applyWarmBronzeReflection(meshRoot);
     }
 
     function refreshStatus() {
@@ -812,9 +831,9 @@
     }
 
     sceneEl.addEventListener('renderstart', () => {
-      ensureAntiqueEnvMap();
+      ensureWarmBronzeEnvMap();
       const root = modelEl.getObject3D('mesh');
-      if (root) applyAntiqueBronzeReflection(root);
+      if (root) applyWarmBronzeReflection(root);
     });
 
     modelEl.addEventListener('model-loaded', (e) => {
@@ -925,7 +944,10 @@
       if (e.touches.length < 2) isPinching = false;
       if (e.touches.length === 0) {
         if (isDragging && gestureMoved <= 24 && !isGuideOpen && !isUiControl(e.target)) {
-          playDongSound();
+          const t = e.changedTouches && e.changedTouches[0];
+          if (t && isHitDrumModel(t.clientX, t.clientY)) {
+            playDongSound();
+          }
         }
         isDragging = false;
       } else if (e.touches.length === 1 && !isGuideOpen) {
@@ -961,7 +983,9 @@
 
     document.addEventListener('mouseup', (e) => {
       if (isDragging && gestureMoved <= 24 && !isGuideOpen && !isUiControl(e.target)) {
-        playDongSound();
+        if (isHitDrumModel(e.clientX, e.clientY)) {
+          playDongSound();
+        }
       }
       isDragging = false;
     }, true);
