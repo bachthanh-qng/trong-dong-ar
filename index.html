@@ -302,10 +302,10 @@
 
     .hotspot-btn {
       position: absolute;
+      left: 0;
+      top: 0;
       width: 36px;
       height: 36px;
-      margin-left: -18px;
-      margin-top: -18px;
       border-radius: 50%;
       border: 2px solid rgba(250, 245, 240, 0.92);
       background: linear-gradient(145deg, #7c4a2d, #4a2b18);
@@ -317,13 +317,13 @@
       justify-content: center;
       pointer-events: auto;
       cursor: pointer;
+      will-change: transform;
     }
 
     .hotspot-btn.active {
       background: linear-gradient(145deg, #f5ebe0, #d6bc9b);
       color: #29180e;
       border-color: #ffffff;
-      transform: scale(1.16);
     }
 
     #detail-card {
@@ -437,14 +437,14 @@
   <a-scene
     mindar-image="imageTargetSrc: ./targets.mind; autoStart: true; uiScanning: no; uiLoading: no; uiError: yes; filterMinCF: 0.0001; filterBeta: 0.001; missTolerance: 15; warmupTolerance: 6;"
     color-space="sRGB"
-    renderer="colorManagement: true; toneMapping: ACESFilmic; toneMappingExposure: 1.08"
+    renderer="colorManagement: true; toneMapping: ACESFilmic; toneMappingExposure: 0.96"
     vr-mode-ui="enabled: false"
     device-orientation-permission-ui="enabled: false">
 
-    <!-- Đèn vừa phải để không cháy trắng camera, dựa vào envMap để phản xạ kim loại -->
-    <a-light type="ambient" intensity="0.72" color="#fff8f0"></a-light>
-    <a-light type="directional" position="1.6 2.6 2.2" intensity="1.6" color="#fff5e6"></a-light>
-    <a-light type="directional" position="-1.6 -1.1 1.6" intensity="0.75" color="#f5ebe0"></a-light>
+    <!-- Tông đồng cổ trầm, ngả vàng nhẹ, không bệt trắng -->
+    <a-light type="ambient" intensity="0.52" color="#efe0c4"></a-light>
+    <a-light type="directional" position="1.5 2.4 2.0" intensity="1.22" color="#f3dfba"></a-light>
+    <a-light type="directional" position="-1.5 -1.1 1.4" intensity="0.45" color="#b59463"></a-light>
 
     <a-camera position="0 0 0" look-controls="enabled: false"></a-camera>
 
@@ -483,10 +483,11 @@
       desc: 'Người thực hiện: Aaannn - Giấy phép bản quyền: CC BY 4.0'
     };
 
+    // Neo sát vào vùng mặt trống / tang trống / chân trống theo bounding box chuẩn hóa
     const HOTSPOT_ANCHOR_RATIOS = {
-      1: { rx: 0.0, ry: 0.35, rz: 0.1 },
-      2: { rx: 0.32, ry: 0.0, rz: 0.25 },
-      3: { rx: 0.0, ry: -0.38, rz: 0.15 }
+      1: { rx: 0.0, ry: 0.24, rz: 0.12 },
+      2: { rx: 0.24, ry: 0.0, rz: 0.18 },
+      3: { rx: 0.0, ry: -0.26, rz: 0.12 }
     };
 
     const sceneEl = document.querySelector('a-scene');
@@ -501,9 +502,9 @@
     const detailDesc = document.querySelector('#detail-desc');
     const detailClose = document.querySelector('#detail-close');
 
-    // Environment map nhẹ từ PMREMGenerator để kim loại phản xạ đúng chất đồng
+    // Environment map tông đồng vàng cổ trầm
     let bronzeEnvMap = null;
-    function ensureLightEnvMap() {
+    function ensureAntiqueEnvMap() {
       if (bronzeEnvMap || !sceneEl || !sceneEl.renderer) return bronzeEnvMap;
       const renderer = sceneEl.renderer;
       const pmrem = new THREE.PMREMGenerator(renderer);
@@ -514,9 +515,9 @@
         side: THREE.BackSide,
         depthWrite: false,
         uniforms: {
-          topColor: { value: new THREE.Color('#f7ebd8') },
-          midColor: { value: new THREE.Color('#9c7248') },
-          botColor: { value: new THREE.Color('#2d1d12') }
+          topColor: { value: new THREE.Color('#cbb07d') },
+          midColor: { value: new THREE.Color('#6f5129') },
+          botColor: { value: new THREE.Color('#23160d') }
         },
         vertexShader: `
           varying vec3 vWorldPos;
@@ -534,8 +535,8 @@
           void main() {
             float h = normalize(vWorldPos).y;
             vec3 col = h >= 0.0
-              ? mix(midColor, topColor, pow(h, 0.7))
-              : mix(midColor, botColor, pow(-h, 0.75));
+              ? mix(midColor, topColor, pow(h, 0.85))
+              : mix(midColor, botColor, pow(-h, 0.8));
             gl_FragColor = vec4(col, 1.0);
           }
         `
@@ -543,13 +544,13 @@
       envScene.add(new THREE.Mesh(domeGeo, domeMat));
 
       const keyLight = new THREE.Mesh(
-        new THREE.SphereGeometry(1.2, 10, 10),
-        new THREE.MeshBasicMaterial({ color: new THREE.Color(2.0, 1.75, 1.35) })
+        new THREE.SphereGeometry(1.0, 10, 10),
+        new THREE.MeshBasicMaterial({ color: new THREE.Color(1.45, 1.25, 0.82) })
       );
-      keyLight.position.set(5, 6, 6);
+      keyLight.position.set(5, 6, 5);
       envScene.add(keyLight);
 
-      const rt = pmrem.fromScene(envScene, 0.04);
+      const rt = pmrem.fromScene(envScene, 0.05);
       bronzeEnvMap = rt.texture;
       sceneEl.object3D.environment = bronzeEnvMap;
 
@@ -559,10 +560,9 @@
       return bronzeEnvMap;
     }
 
-    // Chỉ chỉnh envMap / envMapIntensity, giữ nguyên màu gốc & không ép giảm metalness
-    function applyBronzeReflection(meshRoot) {
+    function applyAntiqueBronzeReflection(meshRoot) {
       if (!meshRoot) return;
-      const env = ensureLightEnvMap();
+      const env = ensureAntiqueEnvMap();
       meshRoot.traverse((node) => {
         if (node.isMesh && node.material) {
           const mats = Array.isArray(node.material) ? node.material : [node.material];
@@ -571,7 +571,7 @@
               mat.envMap = env;
             }
             if ('envMapIntensity' in mat) {
-              mat.envMapIntensity = 1.25;
+              mat.envMapIntensity = 0.92;
             }
             mat.needsUpdate = true;
           });
@@ -772,7 +772,7 @@
           computeModelLocalBox(meshRoot);
         }
       }
-      applyBronzeReflection(meshRoot);
+      applyAntiqueBronzeReflection(meshRoot);
     }
 
     function refreshStatus() {
@@ -812,9 +812,9 @@
     }
 
     sceneEl.addEventListener('renderstart', () => {
-      ensureLightEnvMap();
+      ensureAntiqueEnvMap();
       const root = modelEl.getObject3D('mesh');
-      if (root) applyBronzeReflection(root);
+      if (root) applyAntiqueBronzeReflection(root);
     });
 
     modelEl.addEventListener('model-loaded', (e) => {
@@ -1042,9 +1042,9 @@
 
       const cam = sceneEl && sceneEl.camera;
       const meshRoot = modelEl && modelEl.getObject3D('mesh');
-      if (markerVisible && cam && meshRoot) {
+      if (markerVisible && cam && meshRoot && modelLoaded && !isEmerging) {
         if (!hasModelBox) normalizeModelScaleAndCenter(meshRoot);
-        meshRoot.updateMatrixWorld(true);
+        spinRig.object3D.updateMatrixWorld(true);
         const w = window.innerWidth;
         const h = window.innerHeight;
 
@@ -1060,19 +1060,22 @@
           } else {
             anchorWorldPos.set(0, 0, 0);
           }
-          anchorWorldPos.applyMatrix4(meshRoot.matrixWorld);
+          anchorWorldPos.applyMatrix4(modelEl.object3D.matrixWorld);
           anchorWorldPos.project(cam);
 
+          const inFront = anchorWorldPos.z > -1 && anchorWorldPos.z < 1;
           const x = (anchorWorldPos.x * 0.5 + 0.5) * w;
           const y = (-anchorWorldPos.y * 0.5 + 0.5) * h;
-          if (anchorWorldPos.z <= 1 && x >= 0 && x <= w && y >= 0 && y <= h) {
+          if (inFront && x >= 18 && x <= w - 18 && y >= 54 && y <= h - 48) {
+            const activeScale = btnEl.classList.contains('active') ? 1.16 : 1;
             btnEl.style.display = 'flex';
-            btnEl.style.left = `${x}px`;
-            btnEl.style.top = `${y}px`;
+            btnEl.style.transform = `translate3d(${(x - 18).toFixed(1)}px, ${(y - 18).toFixed(1)}px, 0) scale(${activeScale})`;
           } else {
             btnEl.style.display = 'none';
           }
         });
+      } else {
+        slots.forEach(({ btnEl }) => { btnEl.style.display = 'none'; });
       }
 
       requestAnimationFrame(updateLoop);
