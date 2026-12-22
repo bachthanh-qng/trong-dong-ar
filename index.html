@@ -484,14 +484,24 @@
       desc: 'Người thực hiện: Aaannn - Giấy phép bản quyền: CC BY 4.0'
     };
 
-    // Tọa độ gốc lấy từ <model-viewer>
-    const RAW_HOTSPOT_POSITIONS = {
-      1: new THREE.Vector3(-0.000060006272920937255, 1.4412967082721178, -0.017611418447732008),
-      2: new THREE.Vector3(0.027655593981809078, 1.2181566188876045, 0.833511033559444),
-      3: new THREE.Vector3(-0.6475213942980501, 0.4834228896162831, 0.05643621753667338)
+    // Tọa độ & pháp tuyến gốc lấy từ <model-viewer>
+    const RAW_HOTSPOTS = {
+      1: {
+        pos: new THREE.Vector3(-0.000060006272920937255, 1.4412967082721178, -0.017611418447732008),
+        normal: new THREE.Vector3(-0.0001461820603215952, 0.9999974931835635, -0.0022343360074911674)
+      },
+      2: {
+        pos: new THREE.Vector3(0.027655593981809078, 1.2181566188876045, 0.833511033559444),
+        normal: new THREE.Vector3(0.06547033103215008, -0.08086912980021348, 0.9945721791805243)
+      },
+      3: {
+        pos: new THREE.Vector3(-0.6475213942980501, 0.4834228896162831, 0.05643621753667338),
+        normal: new THREE.Vector3(-0.9978404659401142, 7.868520886102587e-8, 0.06568412694410751)
+      }
     };
 
-    const hotspotLocalAnchors = {
+    // Neo theo đúng tỉ lệ mô hình (tương đối so với tâm gốc, không nhân lặp offset)
+    const hotspotModelAnchors = {
       1: new THREE.Vector3(),
       2: new THREE.Vector3(),
       3: new THREE.Vector3()
@@ -798,22 +808,25 @@
         if (maxDim > 0) {
           const targetSize = 1.15;
           const s = targetSize / maxDim;
-          const offsetX = -rawCenter.x * s;
-          const offsetY = -rawCenter.y * s;
-          const offsetZ = -rawCenter.z * s;
+          const surfacePush = maxDim * 0.03;
 
+          // Giữ đúng tỉ lệ tương đối so với tâm mô hình (để spinRig/emergeRig scale/zoom khớp 100%)
           [1, 2, 3].forEach((slot) => {
-            const raw = RAW_HOTSPOT_POSITIONS[slot];
-            hotspotLocalAnchors[slot].set(
-              raw.x * s + offsetX,
-              raw.y * s + offsetY,
-              raw.z * s + offsetZ
+            const hs = RAW_HOTSPOTS[slot];
+            hotspotModelAnchors[slot].set(
+              (hs.pos.x - rawCenter.x + hs.normal.x * surfacePush) * s,
+              (hs.pos.y - rawCenter.y + hs.normal.y * surfacePush) * s,
+              (hs.pos.z - rawCenter.z + hs.normal.z * surfacePush) * s
             );
           });
           hasHotspotAnchors = true;
 
           obj3d.scale.set(s, s, s);
-          obj3d.position.set(offsetX, offsetY, offsetZ);
+          obj3d.position.set(
+            -rawCenter.x * s,
+            -rawCenter.y * s,
+            -rawCenter.z * s
+          );
           computeModelLocalBox(meshRoot);
         }
       }
@@ -1097,18 +1110,19 @@
       const meshRoot = modelEl && modelEl.getObject3D('mesh');
       if (markerVisible && cam && meshRoot && modelLoaded && !isEmerging) {
         if (!hasHotspotAnchors) normalizeModelScaleAndCenter(meshRoot);
-        meshRoot.updateMatrixWorld(true);
+        spinRig.object3D.updateMatrixWorld(true);
         const w = window.innerWidth;
         const h = window.innerHeight;
         const lerpAlpha = 1 - Math.exp(-18 * dt);
 
         slots.forEach(({ slot, btnEl }) => {
           if (hasHotspotAnchors) {
-            anchorWorldPos.copy(hotspotLocalAnchors[slot]);
+            anchorWorldPos.copy(hotspotModelAnchors[slot]);
           } else {
             anchorWorldPos.set(0, 0, 0);
           }
-          anchorWorldPos.applyMatrix4(meshRoot.matrixWorld);
+          // Chiếu theo spinRig để giữ đúng tỉ lệ scale/zoom của trống
+          anchorWorldPos.applyMatrix4(spinRig.object3D.matrixWorld);
           anchorWorldPos.project(cam);
 
           const inFront = anchorWorldPos.z > -1 && anchorWorldPos.z < 1;
