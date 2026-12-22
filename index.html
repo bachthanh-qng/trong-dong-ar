@@ -440,14 +440,14 @@
   <a-scene
     mindar-image="imageTargetSrc: ./targets.mind; autoStart: true; uiScanning: no; uiLoading: no; uiError: yes; filterMinCF: 0.0001; filterBeta: 0.001; missTolerance: 15; warmupTolerance: 6;"
     color-space="sRGB"
-    renderer="colorManagement: true; toneMapping: ACESFilmic; toneMappingExposure: 1.45"
+    renderer="colorManagement: true; toneMapping: ACESFilmic; toneMappingExposure: 1.2"
     vr-mode-ui="enabled: false"
     device-orientation-permission-ui="enabled: false">
 
-    <a-light type="hemisphere" intensity="1.8" color="#fff7eb" ground-color="#7c5838"></a-light>
-    <a-light type="ambient" intensity="1.5" color="#fff8f0"></a-light>
-    <a-light type="directional" position="1.4 2.6 2.4" intensity="2.0" color="#fffaf2"></a-light>
-    <a-light type="directional" position="-1.8 -1.2 2.0" intensity="1.15" color="#f5ebe0"></a-light>
+    <a-light type="hemisphere" intensity="1.25" color="#fff4e0" ground-color="#5c3d24"></a-light>
+    <a-light type="ambient" intensity="0.85" color="#fff8f0"></a-light>
+    <a-light type="directional" position="1.6 2.8 2.4" intensity="2.2" color="#ffe8c2"></a-light>
+    <a-light type="directional" position="-1.8 -1.2 1.8" intensity="1.0" color="#d8b288"></a-light>
 
     <a-camera position="0 0 0" look-controls="enabled: false"></a-camera>
 
@@ -504,6 +504,70 @@
     const detailDesc = document.querySelector('#detail-desc');
     const detailClose = document.querySelector('#detail-close');
 
+    // Tạo environment map giả lập ánh kim đồng cho WebAR (tránh kim loại phản xạ đen)
+    let bronzeEnvMap = null;
+    function ensureBronzeEnvMap() {
+      if (bronzeEnvMap || !sceneEl || !sceneEl.renderer) return bronzeEnvMap;
+      const pmrem = new THREE.PMREMGenerator(sceneEl.renderer);
+      const envScene = new THREE.Scene();
+
+      const domeGeo = new THREE.SphereGeometry(10, 32, 24);
+      const domeMat = new THREE.ShaderMaterial({
+        side: THREE.BackSide,
+        depthWrite: false,
+        uniforms: {
+          topColor: { value: new THREE.Color('#fff1d6') },
+          midColor: { value: new THREE.Color('#b88755') },
+          botColor: { value: new THREE.Color('#3b2514') }
+        },
+        vertexShader: `
+          varying vec3 vWorldPos;
+          void main() {
+            vec4 wp = modelMatrix * vec4(position, 1.0);
+            vWorldPos = wp.xyz;
+            gl_Position = projectionMatrix * viewMatrix * wp;
+          }
+        `,
+        fragmentShader: `
+          uniform vec3 topColor;
+          uniform vec3 midColor;
+          uniform vec3 botColor;
+          varying vec3 vWorldPos;
+          void main() {
+            float h = normalize(vWorldPos).y;
+            vec3 col = h >= 0.0
+              ? mix(midColor, topColor, pow(h, 0.7))
+              : mix(midColor, botColor, pow(-h, 0.8));
+            gl_FragColor = vec4(col, 1.0);
+          }
+        `
+      });
+      envScene.add(new THREE.Mesh(domeGeo, domeMat));
+
+      const keyLight = new THREE.Mesh(
+        new THREE.SphereGeometry(1.4, 12, 12),
+        new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 2.0, 1.5) })
+      );
+      keyLight.position.set(6, 7, 6);
+      envScene.add(keyLight);
+
+      const rimLight = new THREE.Mesh(
+        new THREE.SphereGeometry(1.1, 12, 12),
+        new THREE.MeshBasicMaterial({ color: new THREE.Color(1.4, 1.05, 0.75) })
+      );
+      rimLight.position.set(-7, -2, 5);
+      envScene.add(rimLight);
+
+      const rt = pmrem.fromScene(envScene, 0.04);
+      bronzeEnvMap = rt.texture;
+      sceneEl.object3D.environment = bronzeEnvMap;
+
+      domeGeo.dispose();
+      domeMat.dispose();
+      pmrem.dispose();
+      return bronzeEnvMap;
+    }
+
     // Âm thanh trống đồng (dong.mp3) - không hiển thị tên file trên UI
     const AUDIO_CANDIDATES = ['./dong.mp3', 'dong.mp3', './assets/dong.mp3'];
     let audioIndex = 0;
@@ -515,8 +579,10 @@
     let soundToastTimer = null;
 
     function tryPlayAudioSrc(src) {
-      dongAudio.src = src;
-      dongAudio.load();
+      if (dongAudio.getAttribute('src') !== src && dongAudio.src !== new URL(src, window.location.href).href) {
+        dongAudio.src = src;
+        dongAudio.load();
+      }
       dongAudio.currentTime = 0;
       const p = dongAudio.play();
       if (p && typeof p.then === 'function') {
@@ -574,27 +640,51 @@
     const pointerNdc = new THREE.Vector2();
     const hitBox = new THREE.Box3();
     const hitPoint = new THREE.Vector3();
+    const hitCenter = new THREE.Vector3();
 
     function hitTestModel(clientX, clientY) {
       const cam = sceneEl && sceneEl.camera;
       const meshRoot = modelEl && modelEl.getObject3D('mesh');
-      if (!cam || !meshRoot || !markerVisible) return false;
+      if (!markerVisible || !cam) return false;
 
       pointerNdc.x = (clientX / window.innerWidth) * 2 - 1;
       pointerNdc.y = -(clientY / window.innerHeight) * 2 + 1;
       raycaster.setFromCamera(pointerNdc, cam);
 
-      const hits = raycaster.intersectObject(meshRoot, true);
-      if (hits && hits.some((h) => h.object && h.object.visible)) {
-        return true;
+      if (meshRoot) {
+        const hits = raycaster.intersectObject(meshRoot, true);
+        if (hits && hits.some((h) => h.object && h.object.visible)) {
+          return true;
+        }
+
+        meshRoot.updateMatrixWorld(true);
+        hitBox.setFromObject(meshRoot);
+        if (!hitBox.isEmpty()) {
+          hitBox.expandByScalar(0.35);
+          if (raycaster.ray.intersectBox(hitBox, hitPoint) !== null) {
+            return true;
+          }
+
+          hitCenter.copy(hitBox.getCenter(hitPoint)).project(cam);
+          if (hitCenter.z <= 1) {
+            const sx = (hitCenter.x * 0.5 + 0.5) * window.innerWidth;
+            const sy = (-hitCenter.y * 0.5 + 0.5) * window.innerHeight;
+            if (Math.hypot(clientX - sx, clientY - sy) <= 185) {
+              return true;
+            }
+          }
+        }
       }
 
-      meshRoot.updateMatrixWorld(true);
-      hitBox.setFromObject(meshRoot);
-      if (!hitBox.isEmpty()) {
-        hitBox.expandByScalar(0.2);
-        return raycaster.ray.intersectBox(hitBox, hitPoint) !== null;
+      if (emergeRig && emergeRig.object3D) {
+        emergeRig.object3D.getWorldPosition(hitCenter).project(cam);
+        if (hitCenter.z <= 1) {
+          const sx = (hitCenter.x * 0.5 + 0.5) * window.innerWidth;
+          const sy = (-hitCenter.y * 0.5 + 0.5) * window.innerHeight;
+          return Math.hypot(clientX - sx, clientY - sy) <= 190;
+        }
       }
+
       return false;
     }
 
@@ -679,23 +769,21 @@
       return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
     }
 
-    function brightenBronzeMaterials(meshRoot) {
+    function preserveMetallicBronzeMaterials(meshRoot) {
       if (!meshRoot) return;
+      ensureBronzeEnvMap();
       meshRoot.traverse((node) => {
         if (node.isMesh && node.material) {
           const mats = Array.isArray(node.material) ? node.material : [node.material];
           mats.forEach((mat) => {
             if ('metalness' in mat) {
-              mat.metalness = Math.min(mat.metalness ?? 0.35, 0.32);
+              mat.metalness = Math.max(mat.metalness ?? 0.82, 0.78);
             }
             if ('roughness' in mat) {
-              mat.roughness = Math.max(mat.roughness ?? 0.55, 0.42);
+              mat.roughness = THREE.MathUtils.clamp(mat.roughness ?? 0.36, 0.25, 0.48);
             }
             if ('envMapIntensity' in mat) {
-              mat.envMapIntensity = 1.35;
-            }
-            if (mat.color && mat.color.r + mat.color.g + mat.color.b < 0.35) {
-              mat.color.multiplyScalar(1.65);
+              mat.envMapIntensity = 1.6;
             }
             mat.needsUpdate = true;
           });
@@ -748,7 +836,7 @@
           computeModelLocalBox(meshRoot);
         }
       }
-      brightenBronzeMaterials(meshRoot);
+      preserveMetallicBronzeMaterials(meshRoot);
     }
 
     function refreshStatus() {
@@ -786,6 +874,10 @@
       spinRig.object3D.quaternion.copy(initialQuat);
       spinRig.object3D.scale.set(1, 1, 1);
     }
+
+    sceneEl.addEventListener('renderstart', () => {
+      ensureBronzeEnvMap();
+    });
 
     modelEl.addEventListener('model-loaded', (e) => {
       modelLoaded = true;
@@ -842,11 +934,15 @@
 
     function isUiControl(target) {
       return Boolean(
-        target.closest('.hotspot-btn') ||
-        target.closest('#detail-card') ||
-        target.closest('#help-btn') ||
-        target.closest('#info-btn') ||
-        target.closest('#sound-toast')
+        target &&
+        target.closest &&
+        (
+          target.closest('.hotspot-btn') ||
+          target.closest('#detail-card') ||
+          target.closest('#help-btn') ||
+          target.closest('#info-btn') ||
+          target.closest('#sound-toast')
+        )
       );
     }
 
@@ -882,7 +978,7 @@
         const dx = x - lastX;
         const dy = y - lastY;
         gestureMoved += Math.hypot(dx, dy);
-        if (gestureMoved > 8) hasUserInteracted = true;
+        if (gestureMoved > 10) hasUserInteracted = true;
         lastX = x;
         lastY = y;
         applyDragQuaternion(dx, dy);
@@ -892,7 +988,7 @@
     function onTouchEnd(e) {
       if (e.touches.length < 2) isPinching = false;
       if (e.touches.length === 0) {
-        if (isDragging && gestureMoved <= 12 && !isGuideOpen && hitTestModel(gestureStartX, gestureStartY)) {
+        if (isDragging && gestureMoved <= 20 && !isGuideOpen && !isUiControl(e.target) && hitTestModel(gestureStartX, gestureStartY)) {
           playDongSound();
         }
         isDragging = false;
@@ -925,14 +1021,14 @@
       const dx = e.clientX - lastX;
       const dy = e.clientY - lastY;
       gestureMoved += Math.hypot(dx, dy);
-      if (gestureMoved > 8) hasUserInteracted = true;
+      if (gestureMoved > 10) hasUserInteracted = true;
       lastX = e.clientX;
       lastY = e.clientY;
       applyDragQuaternion(dx, dy);
     }, true);
 
     document.addEventListener('mouseup', (e) => {
-      if (isDragging && gestureMoved <= 12 && !isGuideOpen && !isUiControl(e.target) && hitTestModel(e.clientX, e.clientY)) {
+      if (isDragging && gestureMoved <= 20 && !isGuideOpen && !isUiControl(e.target) && hitTestModel(gestureStartX, gestureStartY)) {
         playDongSound();
       }
       isDragging = false;
