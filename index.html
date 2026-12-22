@@ -440,13 +440,14 @@
   <a-scene
     mindar-image="imageTargetSrc: ./targets.mind; autoStart: true; uiScanning: no; uiLoading: no; uiError: yes; filterMinCF: 0.0001; filterBeta: 0.001; missTolerance: 15; warmupTolerance: 6;"
     color-space="sRGB"
-    renderer="colorManagement: true; toneMappingExposure: 1.0"
+    renderer="colorManagement: true; toneMapping: ACESFilmic; toneMappingExposure: 1.45"
     vr-mode-ui="enabled: false"
     device-orientation-permission-ui="enabled: false">
 
-    <a-light type="ambient" intensity="1.45" color="#fff8f0"></a-light>
-    <a-light type="directional" position="1.2 2.4 2.2" intensity="1.4" color="#fffaf5"></a-light>
-    <a-light type="directional" position="-1.5 -1.2 1.8" intensity="0.65" color="#f5ebe0"></a-light>
+    <a-light type="hemisphere" intensity="1.8" color="#fff7eb" ground-color="#7c5838"></a-light>
+    <a-light type="ambient" intensity="1.5" color="#fff8f0"></a-light>
+    <a-light type="directional" position="1.4 2.6 2.4" intensity="2.0" color="#fffaf2"></a-light>
+    <a-light type="directional" position="-1.8 -1.2 2.0" intensity="1.15" color="#f5ebe0"></a-light>
 
     <a-camera position="0 0 0" look-controls="enabled: false"></a-camera>
 
@@ -591,7 +592,7 @@
       meshRoot.updateMatrixWorld(true);
       hitBox.setFromObject(meshRoot);
       if (!hitBox.isEmpty()) {
-        hitBox.expandByScalar(0.08);
+        hitBox.expandByScalar(0.2);
         return raycaster.ray.intersectBox(hitBox, hitPoint) !== null;
       }
       return false;
@@ -640,8 +641,8 @@
 
     let emergeProgress = 0;
     let isEmerging = false;
-    const BASE_EMERGE_SCALE = 1.25;
-    const TARGET_Z = 0.08;
+    const BASE_EMERGE_SCALE = 1.35;
+    const TARGET_Z = 0.16;
 
     const initialQuat = new THREE.Quaternion();
     let isDragging = false;
@@ -678,6 +679,30 @@
       return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
     }
 
+    function brightenBronzeMaterials(meshRoot) {
+      if (!meshRoot) return;
+      meshRoot.traverse((node) => {
+        if (node.isMesh && node.material) {
+          const mats = Array.isArray(node.material) ? node.material : [node.material];
+          mats.forEach((mat) => {
+            if ('metalness' in mat) {
+              mat.metalness = Math.min(mat.metalness ?? 0.35, 0.32);
+            }
+            if ('roughness' in mat) {
+              mat.roughness = Math.max(mat.roughness ?? 0.55, 0.42);
+            }
+            if ('envMapIntensity' in mat) {
+              mat.envMapIntensity = 1.35;
+            }
+            if (mat.color && mat.color.r + mat.color.g + mat.color.b < 0.35) {
+              mat.color.multiplyScalar(1.65);
+            }
+            mat.needsUpdate = true;
+          });
+        }
+      });
+    }
+
     function computeModelLocalBox(meshRoot) {
       if (!meshRoot) return;
       meshRoot.updateMatrixWorld(true);
@@ -712,7 +737,7 @@
       if (hasModelBox) {
         const maxDim = Math.max(modelLocalSize.x, modelLocalSize.y, modelLocalSize.z);
         if (maxDim > 0) {
-          const targetSize = 0.7;
+          const targetSize = 1.15;
           const s = targetSize / maxDim;
           obj3d.scale.set(s, s, s);
           obj3d.position.set(
@@ -723,6 +748,7 @@
           computeModelLocalBox(meshRoot);
         }
       }
+      brightenBronzeMaterials(meshRoot);
     }
 
     function refreshStatus() {
@@ -785,6 +811,8 @@
       markerVisible = true;
       emergeRig.setAttribute('visible', 'true');
       isEmerging = true;
+      const root = modelEl.getObject3D('mesh');
+      if (root && modelLoaded) normalizeModelScaleAndCenter(root);
       refreshStatus();
     });
 
